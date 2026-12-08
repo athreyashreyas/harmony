@@ -21,6 +21,14 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8.2',
+    date: '2026-12-08',
+    title: 'Mission passed',
+    notes: [
+      'The big wins in Open World now say Mission passed: claiming the day\'s bounty, clearing the whole board, and pulling off the weekly heist. A claimed bounty reads out the stat it raised, name first, like Stamina +3.',
+    ],
+  },
+  {
     version: '1.8.1',
     date: '2026-12-08',
     title: 'Job done',

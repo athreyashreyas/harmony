@@ -69,7 +69,8 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
       kind: 'mission',
       habitName: r.habit.name,
       xp: r.xp,
-      statLine: `+${r.stat.gain} ${r.stat.name}`,
+      statName: r.stat.name,
+      statGain: r.stat.gain,
       color: r.color,
       line: missionSub(r.bountyLeftDays),
     });
@@ -98,12 +99,12 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
 /** The tick's news as one sentence for a screen reader. */
 function spokenTick(r: TickReward): string {
   const parts = [`${r.stat.name} up ${r.stat.gain}, ${r.xp} XP.`];
-  if (r.bounty) parts.push('Bounty claimed.');
+  if (r.bounty) parts.push('Mission passed. Bounty claimed.');
   if (r.chain >= 2) parts.push(`Combo of ${r.chain}.`);
   if (r.loot) parts.push(`Loot, ${r.loot} XP.`);
   if (r.event) parts.push(`${r.event.title}, ${r.event.xp} XP.`);
-  if (r.heist) parts.push(r.heist.finale ? `Heist complete, ${r.heist.name}.` : `Heist stage ${r.heist.stage} of ${HEIST_STAGES}.`);
-  if (r.sweep) parts.push('Day cleared.');
+  if (r.heist) parts.push(r.heist.finale ? `Mission passed. Heist complete, ${r.heist.name}.` : `Heist stage ${r.heist.stage} of ${HEIST_STAGES}.`);
+  if (r.sweep) parts.push(r.bounty || r.heist?.finale ? 'Day cleared.' : 'Mission passed. Day cleared.');
   if (r.stat.levelUp) parts.push(`${r.stat.name} is level ${r.stat.level}.`);
   if (r.levelUp) parts.push(`Level ${r.levelUp.to}${r.levelUp.newRank ? `, new rank ${r.levelUp.newRank.name}` : ''}.`);
   if (r.levelUp?.paint) parts.push(`Unlocked the ${r.levelUp.paint.name} paint job.`);

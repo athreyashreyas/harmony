@@ -17,7 +17,9 @@ export type Moment =
       /** The habit that carried the bounty, in the person's own words. */
       habitName: string;
       xp: number;
-      statLine: string;
+      /** The stat it raised, and by how much. */
+      statName: string;
+      statGain: number;
       color: string;
       line: string;
     }

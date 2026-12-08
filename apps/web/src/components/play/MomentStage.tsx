@@ -187,16 +187,16 @@ function MomentBody({ moment: m }: { moment: QueuedMoment }) {
         <>
           <div className="absolute inset-0 bg-black/45" />
           <Banner
-            eyebrow={`All ${m.jobs} job${m.jobs === 1 ? '' : 's'} · +${m.xp} XP`}
+            eyebrow={`Mission passed · +${m.xp} XP`}
             title="Day cleared"
-            sub={m.line}
+            sub={`All ${m.jobs} job${m.jobs === 1 ? '' : 's'}. ${m.line}`}
             ground="var(--play-hud-ground)"
             big
           />
         </>
       );
     case 'mission':
-      return <JobDone moment={m} />;
+      return <MissionPassed moment={m} />;
     case 'heist':
       return <HeistTicket moment={m} />;
     case 'heistdone':
@@ -211,10 +211,10 @@ type MissionMoment = Extract<QueuedMoment, { kind: 'mission' }>;
 const CINE_EASE = [0.16, 1, 0.3, 1] as const;
 
 /** The day's bounty claimed, played like the end of a film's set piece: the
- *  picture letterboxes, the title settles in slowly from wide, and what it paid
+ *  picture letterboxes, Mission passed settles in slowly from wide, and what it paid
  *  is read out underneath. It never takes the screen from a tap, so the next
  *  job can be ticked straight through it. */
-function JobDone({ moment: m }: { moment: MissionMoment }) {
+function MissionPassed({ moment: m }: { moment: MissionMoment }) {
   return (
     <>
       <div
@@ -245,7 +245,7 @@ function JobDone({ moment: m }: { moment: MissionMoment }) {
           Bounty · {m.habitName}
         </motion.p>
         <motion.p
-          className="pw-display mt-1 whitespace-nowrap text-[68px] uppercase leading-none"
+          className="pw-display mt-1 whitespace-nowrap text-[64px] uppercase leading-[0.9]"
           style={{
             background: 'linear-gradient(180deg, #fff3dc 0%, #ffc46b 42%, #ff8a3d 72%, #ff3d7f 100%)',
             WebkitBackgroundClip: 'text',
@@ -257,7 +257,9 @@ function JobDone({ moment: m }: { moment: MissionMoment }) {
           animate={{ opacity: 1, scale: 1, letterSpacing: '0.02em' }}
           transition={{ delay: 0.3, duration: 1.1, ease: CINE_EASE }}
         >
-          Job done
+          Mission
+          <br />
+          passed
         </motion.p>
         <motion.span
           aria-hidden="true"
@@ -267,18 +269,26 @@ function JobDone({ moment: m }: { moment: MissionMoment }) {
           animate={{ scaleX: 1 }}
           transition={{ delay: 0.85, duration: 0.6, ease: CINE_EASE }}
         />
-        <motion.div
-          className="mt-3 flex items-center gap-4"
+        {/* The stat first, name then gain, the way the card is read out:
+            the part of your life this moved, then by how much. */}
+        <motion.p
+          className="pw-display mt-3 flex max-w-[86vw] items-center gap-2 text-4xl uppercase leading-none"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.0, duration: 0.5, ease: CINE_EASE }}
         >
-          <span className="pw-display text-3xl leading-none text-[#ffc46b]">+{m.xp} XP</span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden="true" />
-            <span className="pw-display text-2xl leading-none">{m.statLine}</span>
-          </span>
-        </motion.div>
+          <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: m.color }} aria-hidden="true" />
+          <span className="truncate">{m.statName}</span>
+          <span className="shrink-0">+{m.statGain}</span>
+        </motion.p>
+        <motion.p
+          className="pw-display mt-1.5 text-2xl leading-none text-[#ffc46b]"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 1.15, duration: 0.5, ease: CINE_EASE }}
+        >
+          +{m.xp} XP
+        </motion.p>
         <motion.p
           className="mt-3 max-w-xs text-sm text-white/80"
           initial={{ opacity: 0 }}
@@ -378,7 +388,7 @@ function HeistDone({ name, xp, line }: { name: string; xp: number; line: string 
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8 }}
         >
-          {name}
+          Mission passed
         </motion.p>
         <motion.p
           className="pw-display text-6xl leading-none"
@@ -398,7 +408,7 @@ function HeistDone({ name, xp, line }: { name: string; xp: number; line: string 
           +{xp} XP
         </motion.p>
         <motion.p className="mt-3 max-w-xs text-sm text-white/85" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3 }}>
-          {line}
+          {name}. {line}
         </motion.p>
         <p className="mt-6 text-[11px] uppercase tracking-[0.2em] text-white/50">Tap to carry on</p>
       </div>

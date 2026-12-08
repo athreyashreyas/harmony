@@ -403,7 +403,10 @@ export default function HomeScreen() {
       {/* Reserve the top-right corner so a long name or date never slides under
           the sync dot that TabScreen anchors there. */}
       <div className="pr-12">
-        <p className="text-sm text-ink-faint">{formatLongDate()}</p>
+        {/* In Open World the greeting is hidden, so the date stands alone. It
+            drops 11px to sit level with the sync dot, which keeps the same spot
+            on every tab, and that also keeps the dot off the HUD below. */}
+        <p className={play ? 'mt-[11px] text-sm text-ink-faint' : 'text-sm text-ink-faint'}>{formatLongDate()}</p>
         <h1 className={play ? 'sr-only' : 'mt-0.5 font-serif text-2xl text-ink-strong'}>
           {greetingWord()}
           {profile ? `, ${profile.firstName.trim()}.` : '.'}

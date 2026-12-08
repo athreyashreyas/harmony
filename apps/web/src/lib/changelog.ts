@@ -21,6 +21,14 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8.1',
+    date: '2026-12-08',
+    title: 'Job done',
+    notes: [
+      'Claiming the day\'s bounty in Open World now plays its own moment: the screen letterboxes, Job done settles in, and what it paid is read out, with how long you had left it if it had slipped. It never blocks a tap, so you can keep ticking straight through it.',
+    ],
+  },
+  {
     version: '1.8.0',
     date: '2026-12-08',
     major: true,

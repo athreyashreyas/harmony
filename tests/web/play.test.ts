@@ -889,6 +889,15 @@ describe('the bounty goes to the job left longest', () => {
     );
   });
 
+  it('tells the bounty moment how long the job had been left', () => {
+    const logs = history('ov2', 9);
+    const r = rewardForTick({ areas: [area], habits, logs, today: day }, habits[1], at(day, '09:00'));
+    expect(r.bounty).toBe(true);
+    expect(r.bountyLeftDays).toBe(9);
+    const onTime = rewardForTick({ areas: [area], habits, logs: history('none', 0), today: day }, habits[0], at(day, '09:00'));
+    expect(onTime.bountyLeftDays).toBe(0);
+  });
+
   it('counts a bounty on a job left a week or more as a cold case', () => {
     const left = [...history('ov2', 9), tick('ov2', day, '09:00')];
     const s = computePlay({ areas: [area], habits, logs: left, today: day });

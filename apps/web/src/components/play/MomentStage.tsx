@@ -19,6 +19,7 @@ const HOLD_MS: Record<QueuedMoment['kind'], number> = {
   loot: 1900,
   turf: 2300,
   heist: 2400,
+  mission: 3600,
   sweep: 3400,
   heistdone: 4800,
   levelup: 6500,
@@ -29,6 +30,7 @@ const BLOCKING: Record<QueuedMoment['kind'], boolean> = {
   loot: false,
   turf: false,
   heist: false,
+  mission: false,
   sweep: true,
   heistdone: true,
   levelup: true,
@@ -115,6 +117,12 @@ function playEffects(m: QueuedMoment, sound: boolean): void {
       burst(cx, cy, [m.color, '#ffffff', ...GOLD_SPRAY], { count: 60, power: 11, sparks: 16 });
       haptic([20, 40, 20]);
       break;
+    case 'mission':
+      window.setTimeout(() => {
+        if (sound) sfx.mission();
+        haptic([30, 60, 90]);
+      }, 250);
+      break;
     case 'sweep':
       if (sound) sfx.sweep();
       flash(PW_GOLD, 500);
@@ -187,6 +195,8 @@ function MomentBody({ moment: m }: { moment: QueuedMoment }) {
           />
         </>
       );
+    case 'mission':
+      return <JobDone moment={m} />;
     case 'heist':
       return <HeistTicket moment={m} />;
     case 'heistdone':
@@ -194,6 +204,92 @@ function MomentBody({ moment: m }: { moment: QueuedMoment }) {
     case 'levelup':
       return <LevelUp level={m.level} rankName={m.rank?.name ?? null} why={m.why} line={m.line} paint={m.paint} />;
   }
+}
+
+type MissionMoment = Extract<QueuedMoment, { kind: 'mission' }>;
+
+const CINE_EASE = [0.16, 1, 0.3, 1] as const;
+
+/** The day's bounty claimed, played like the end of a film's set piece: the
+ *  picture letterboxes, the title settles in slowly from wide, and what it paid
+ *  is read out underneath. It never takes the screen from a tap, so the next
+ *  job can be ticked straight through it. */
+function JobDone({ moment: m }: { moment: MissionMoment }) {
+  return (
+    <>
+      <div
+        className="absolute inset-0"
+        style={{ background: 'radial-gradient(ellipse 90% 60% at 50% 46%, rgb(11 7 9 / 0.45), rgb(11 7 9 / 0.86))' }}
+      />
+      <motion.div
+        className="absolute inset-x-0 top-0 h-[12vh] bg-black"
+        initial={{ y: '-100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '-100%' }}
+        transition={{ duration: 0.5, ease: CINE_EASE }}
+      />
+      <motion.div
+        className="absolute inset-x-0 bottom-0 h-[12vh] bg-black"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={{ duration: 0.5, ease: CINE_EASE }}
+      />
+      <div className="relative flex w-full flex-col items-center text-center text-white">
+        <motion.p
+          className="pw-display max-w-[80vw] truncate text-xs tracking-[0.35em] text-[#ffc46b]"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2, duration: 0.5, ease: CINE_EASE }}
+        >
+          Bounty · {m.habitName}
+        </motion.p>
+        <motion.p
+          className="pw-display mt-1 whitespace-nowrap text-[68px] uppercase leading-none"
+          style={{
+            background: 'linear-gradient(180deg, #fff3dc 0%, #ffc46b 42%, #ff8a3d 72%, #ff3d7f 100%)',
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
+            color: 'transparent',
+            filter: 'drop-shadow(3px 4px 0 rgb(0 0 0 / 0.55))',
+          }}
+          initial={{ opacity: 0, scale: 1.3, letterSpacing: '0.24em' }}
+          animate={{ opacity: 1, scale: 1, letterSpacing: '0.02em' }}
+          transition={{ delay: 0.3, duration: 1.1, ease: CINE_EASE }}
+        >
+          Job done
+        </motion.p>
+        <motion.span
+          aria-hidden="true"
+          className="mt-3 block h-px w-48"
+          style={{ background: 'linear-gradient(90deg, transparent, #ffc46b, transparent)' }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ delay: 0.85, duration: 0.6, ease: CINE_EASE }}
+        />
+        <motion.div
+          className="mt-3 flex items-center gap-4"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 1.0, duration: 0.5, ease: CINE_EASE }}
+        >
+          <span className="pw-display text-3xl leading-none text-[#ffc46b]">+{m.xp} XP</span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden="true" />
+            <span className="pw-display text-2xl leading-none">{m.statLine}</span>
+          </span>
+        </motion.div>
+        <motion.p
+          className="mt-3 max-w-xs text-sm text-white/80"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.35, duration: 0.6 }}
+        >
+          {m.line}
+        </motion.p>
+      </div>
+    </>
+  );
 }
 
 type HeistMoment = Extract<QueuedMoment, { kind: 'heist' }>;

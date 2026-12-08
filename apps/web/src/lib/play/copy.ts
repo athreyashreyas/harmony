@@ -46,6 +46,19 @@ export const heistLine = deck([
   'Crew of one. Job done.',
 ]);
 
+export const missionLine = deck([
+  'Bounty claimed, for real.',
+  'Target handled. Paid double.',
+  "That one's off the board.",
+  'Done out there, paid in here.',
+]);
+
+/** The line under a claimed bounty: how long it had been left, when it had. */
+export function missionSub(leftDays: number): string {
+  if (leftDays >= 2) return `${leftDays} days off the radar. Back on it now.`;
+  return missionLine();
+}
+
 export const turfLine = deck([
   'Every petal of it, full.',
   'Locked in. Tended all the way.',

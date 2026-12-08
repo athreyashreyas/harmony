@@ -148,6 +148,20 @@ export const sfx = {
       { f: B6, t: 0.5, d: 0.7, wave: 'triangle', gain: 0.24 },
     ]);
   },
+  /** The bounty claimed: a slow, warm brass-like swell that resolves, over a
+   *  low hit, for the cinematic card. */
+  mission(): void {
+    play([
+      { f: 55, t: 0, d: 0.6, wave: 'sine', gain: 0.9, to: 38 },
+      { f: E5, t: 0.05, d: 0.5, wave: 'sawtooth', gain: 0.12 },
+      { f: G5, t: 0.05, d: 0.5, wave: 'sawtooth', gain: 0.1 },
+      { f: B5, t: 0.05, d: 0.5, wave: 'triangle', gain: 0.22 },
+      { f: A5, t: 0.5, d: 0.9, wave: 'sawtooth', gain: 0.12 },
+      { f: C6, t: 0.5, d: 0.9, wave: 'triangle', gain: 0.24 },
+      { f: E6, t: 0.5, d: 0.9, wave: 'triangle', gain: 0.2 },
+      { f: A5 / 4, t: 0.5, d: 0.9, wave: 'sine', gain: 0.5 },
+    ]);
+  },
   /** A job untapped: a soft step down. */
   undo(): void {
     play([{ f: 420, t: 0, d: 0.14, wave: 'sine', gain: 0.35, to: 260 }]);

@@ -115,6 +115,8 @@ export interface TodayBoard {
   doneIds: string[];
   bountyId: string | null;
   bountyDone: boolean;
+  /** How long today's bounty had been left when the day began, or null. */
+  bountyLeft: Overdue | null;
   /** Rested jobs still to come today (0 when not rested). */
   restedLeft: number;
   swept: boolean;
@@ -503,7 +505,8 @@ export function computePlay(input: PlayInput): PlayState {
   const jobIds = jobsOn(today, input.habits);
   const todayLogs = tendByDate.get(today) ?? [];
   const todayDone = new Set(todayLogs.map((l) => l.habitId));
-  const bountyId = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null).id;
+  const todayBounty = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null);
+  const bountyId = todayBounty.id;
   // Before today's first live tick, everything on record is what is known.
   const restedNow =
     restedToday ??
@@ -594,6 +597,7 @@ export function computePlay(input: PlayInput): PlayState {
       doneIds: jobIds.filter((id) => todayDone.has(id)),
       bountyId,
       bountyDone: bountyId != null && todayDone.has(bountyId),
+      bountyLeft: todayBounty.overdue,
       restedLeft: restedNow ? Math.max(0, RESTED_JOBS - todayLive) : 0,
       swept: todaySwept,
       combo: todayCombo,

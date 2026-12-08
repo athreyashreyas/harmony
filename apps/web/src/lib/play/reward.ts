@@ -32,6 +32,8 @@ export interface TickReward {
   chain: number;
   loot: number | null;
   bounty: boolean;
+  /** Days the bounty job had slipped before this tick, 0 when it was on time. */
+  bountyLeftDays: number;
   rested: boolean;
   sweep: { jobs: number } | null;
   ritualBonus: number;
@@ -150,6 +152,7 @@ export function rewardForTick(
     chain: award?.lines.find((l) => l.kind === 'combo')?.chain ?? 1,
     loot: award?.lines.find((l) => l.kind === 'loot')?.xp ?? null,
     bounty: award?.lines.some((l) => l.kind === 'bounty') ?? false,
+    bountyLeftDays: (before.today.bountyLeft?.missed ?? 0) > 0 ? (before.today.bountyLeft?.days ?? 0) : 0,
     rested: award?.lines.some((l) => l.kind === 'rested') ?? false,
     sweep: swept ? { jobs: after.today.jobIds.length } : null,
     ritualBonus,

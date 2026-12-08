@@ -12,6 +12,15 @@ export type Moment =
   | { kind: 'loot'; value: number }
   | { kind: 'turf'; areaName: string; color: string; line: string }
   | { kind: 'sweep'; jobs: number; xp: number; line: string }
+  | {
+      kind: 'mission';
+      /** The habit that carried the bounty, in the person's own words. */
+      habitName: string;
+      xp: number;
+      statLine: string;
+      color: string;
+      line: string;
+    }
   | { kind: 'heist'; name: string; stage: number; stages: number; stageName: string; done: number; goal: number; xp: number }
   | { kind: 'heistdone'; name: string; xp: number; line: string }
   | {

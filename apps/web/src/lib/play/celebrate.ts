@@ -3,7 +3,7 @@
 // numbers all come from reward.ts; this file only decides how they land.
 
 import { announce, burst, floatLines, haptic, ring, siren, whisper, type FloatLine } from './fx';
-import { heatLine, heistLine, levelUpLine, sweepLine, turfLine } from './copy';
+import { heatLine, heistLine, levelUpLine, missionSub, sweepLine, turfLine } from './copy';
 import { HEIST_STAGE_NAMES } from './heist';
 import { useMoments, type Moment } from './moments';
 import { GOLD_SPRAY, PW_XP } from './palette';
@@ -46,7 +46,8 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
   ring(at.x, at.y + 10, r.color, 70 + Math.min(r.chain, 5) * 18, 6, 600);
 
   // The big moments, in the order they read best: the small stat banner, the
-  // loot, the area filling, the whole board, and the level up last.
+  // loot, the area filling, the bounty claimed, the whole board, and the level
+  // up last.
   const queue: Moment[] = [];
   if (r.stat.levelUp) queue.push({ kind: 'statup', statName: r.stat.name, level: r.stat.level, color: r.color });
   if (r.loot) queue.push({ kind: 'loot', value: r.loot });
@@ -61,6 +62,16 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
       done: r.heist.done,
       goal: r.heist.goal,
       xp: r.heist.xp,
+    });
+  }
+  if (r.bounty) {
+    queue.push({
+      kind: 'mission',
+      habitName: r.habit.name,
+      xp: r.xp,
+      statLine: `+${r.stat.gain} ${r.stat.name}`,
+      color: r.color,
+      line: missionSub(r.bountyLeftDays),
     });
   }
   if (r.sweep) {

@@ -1,7 +1,7 @@
 // The phone: a few characters who text about your actual day. Every text is
 // written fresh from the game state, never stored, so it always tells the
-// truth about what you did: Dispatch reads out the day, Rico runs the weekly
-// heist, Coach Dee keeps score of the week, and Future You says why it matters
+// truth about what you did: Radio Rani reads out the day, Bunty runs the weekly
+// heist, Coach Dhillon keeps score of the week, and Future You says why it matters
 // in your own words. Only which texts have been read is kept, on this device.
 //
 // A text's id says what it is about (the day, the heist stage, the coach's
@@ -26,10 +26,10 @@ export interface Contact {
 }
 
 export const CONTACTS: Record<ContactId, Contact> = {
-  dispatch: { id: 'dispatch', name: 'Dispatch', role: 'The city, today', avatar: '📻', tint: '#2de2e6' },
-  fixer: { id: 'fixer', name: 'Rico', role: 'Plans the weekly heist', avatar: '🕶️', tint: '#ffd23f' },
-  coach: { id: 'coach', name: 'Coach Dee', role: 'Keeps score of your week', avatar: '📣', tint: '#ff8a3d' },
-  future: { id: 'future', name: 'Future You', role: 'A little further down the road', avatar: '🔮', tint: '#b388ff' },
+  dispatch: { id: 'dispatch', name: 'Radio Rani', role: 'City radio', avatar: '📻', tint: '#ff8db8' },
+  fixer: { id: 'fixer', name: 'Bunty', role: 'Your heist planner', avatar: '🕶️', tint: '#ffc46b' },
+  coach: { id: 'coach', name: 'Coach Dhillon', role: 'Your coach', avatar: '📣', tint: '#ff8f4d' },
+  future: { id: 'future', name: 'Future You', role: 'You, years from now', avatar: '🔮', tint: '#e59bff' },
 };
 
 export interface PhoneText {
@@ -59,7 +59,7 @@ export function phoneTexts({
   const today = state.today.date;
   const texts: PhoneText[] = [];
 
-  // Dispatch: the day's event and bounty.
+  // Radio Rani: the day's event and bounty.
   const { event } = state.today;
   const bounty = bountyName && !state.today.bountyDone ? ` Bounty's on ${bountyName}, it pays double.` : '';
   texts.push({
@@ -71,7 +71,7 @@ export function phoneTexts({
         : `${event.icon} ${event.title}. ${event.detail}${bounty}`,
   });
 
-  // Rico: the week's heist, one text per stage.
+  // Bunty: the week's heist, one text per stage.
   const week = startOfWeekISO(today);
   const h = state.heist;
   if (!h) {
@@ -93,8 +93,8 @@ export function phoneTexts({
       contact: CONTACTS.fixer,
       text:
         h.done === 0
-          ? `New job: ${h.name}. ${h.goal} jobs by Saturday night and the take is ${HEIST_TOTAL_XP} XP. You in?`
-          : `${h.name}: ${h.done} down, ${first - h.done} to go until the first stage. Nice and quiet.`,
+          ? `New job: ${h.name}. ${h.goal} jobs by Saturday night and the take is ${HEIST_TOTAL_XP} XP. You in, boss?`
+          : `${h.name}: ${h.done} down, ${first - h.done} to go until the first stage. Chup chaap, nice and quiet.`,
     });
   } else {
     texts.push({
@@ -104,7 +104,7 @@ export function phoneTexts({
     });
   }
 
-  // Coach Dee: how the week and the day are going.
+  // Coach Dhillon: how the week and the day are going.
   const since = addDaysISO(today, -6);
   const activeDays = new Set<string>();
   const perArea = new Map<string, number>();
@@ -115,7 +115,7 @@ export function phoneTexts({
   }
   const doneToday = state.today.doneIds.length;
   const coach = state.today.swept
-    ? { mood: 'swept', text: 'Whole board, done. Rest is part of training too.' }
+    ? { mood: 'swept', text: 'Shabaash! Whole board, done. Rest is part of training too.' }
     : state.today.restedLeft > 0
       ? { mood: 'rested', text: 'Welcome back. No speeches. Your next jobs pay double, go get them.' }
       : activeDays.size >= 5
@@ -124,7 +124,7 @@ export function phoneTexts({
             text: `${activeDays.size === 7 ? 'Every one of the last 7 days' : `${activeDays.size} of the last 7 days`} on the map. That's not luck. That's who you are now.`,
           }
         : doneToday > 0
-          ? { mood: 'started', text: "Good start. One more and you're rolling." }
+          ? { mood: 'started', text: "Good start, champ. One more and you're rolling." }
           : state.today.jobIds.length > 0
             ? { mood: 'nudge', text: 'Pick the easiest job on the board and start there. Momentum does the rest.' }
             : null;

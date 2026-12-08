@@ -72,12 +72,12 @@ export default function HabitCard({
       data-tour={tourTarget}
       className={[
         'relative flex items-center gap-3 rounded-card bg-parchment-surface py-3 pl-3 pr-4 shadow-card',
-        play?.bounty && !done ? 'ring-2 ring-[#ffd23f]' : '',
+        play?.bounty && !done ? 'ring-2 ring-[#ffc46b]' : '',
       ].join(' ')}
       style={{ borderLeft: `3px solid ${accent}` }}
     >
       {play?.bounty && !done && (
-        <span className="pw-display pointer-events-none absolute -top-2 right-3 rounded-full bg-[#ffd23f] px-2 py-0.5 text-[10px] leading-none tracking-[0.1em] text-[#3a2400] shadow-card">
+        <span className="pw-display pointer-events-none absolute -top-2 right-3 rounded-full bg-[#ffc46b] px-2 py-0.5 text-[10px] leading-none tracking-[0.1em] text-[#3a2400] shadow-card">
           🎯 Bounty ×2
         </span>
       )}

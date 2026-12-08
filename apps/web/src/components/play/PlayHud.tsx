@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import SunsetHorizon from './SunsetHorizon';
 import { motion } from 'framer-motion';
 import { liveCombo, type PlayState } from '../../lib/play/engine';
 import { playerGreeting } from '../../lib/play/copy';
@@ -74,23 +75,12 @@ export default function PlayHud({
         ]
           .filter(Boolean)
           .join(' ')}
-        className={`relative block w-full overflow-hidden rounded-[18px] px-4 pb-4 pt-3.5 text-left shadow-lift ${
+        className={`relative block w-full overflow-hidden rounded-[18px] px-4 pb-[76px] pt-3.5 text-left shadow-lift ${
           paint.animated ? 'pw-paint-shimmer' : ''
         }`}
         style={{ background: paint.ground, color: 'var(--play-hud-ink)' }}
       >
-        {/* A faint horizon grid, the strip's ground line. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-[0.18]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgb(255 255 255 / 0.8) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.8) 1px, transparent 1px)',
-            backgroundSize: '22px 14px',
-            maskImage: 'linear-gradient(to top, black, transparent)',
-            WebkitMaskImage: 'linear-gradient(to top, black, transparent)',
-          }}
-        />
+        <SunsetHorizon sky={paint.id === 'stock'} />
 
         <span className="relative flex items-center gap-3">
           <motion.span
@@ -98,7 +88,7 @@ export default function PlayHud({
             initial={{ scale: 0.6, rotate: -10 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 16 }}
-            className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/95 text-[#2b0f2e] shadow-card"
+            className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/95 text-[#140a10] shadow-card"
           >
             <span className="pw-display text-[10px] leading-none tracking-[0.15em] opacity-70">Lv</span>
             <span className="pw-display text-[28px] leading-none">{state.level}</span>
@@ -124,7 +114,7 @@ export default function PlayHud({
             <motion.span
               key={state.level}
               className="relative block h-full rounded-full"
-              style={{ background: 'linear-gradient(90deg, #fff4c2, #ffd23f 55%, #ffffff)' }}
+              style={{ background: 'linear-gradient(90deg, #ffe6d1, #ffc46b 55%, #ffffff)' }}
               initial={{ width: 0 }}
               animate={{ width: `${pct}%` }}
               transition={{ type: 'spring', stiffness: 120, damping: 20 }}
@@ -169,7 +159,7 @@ export default function PlayHud({
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
             transition={{ type: 'spring', stiffness: 600, damping: 16 }}
-            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ff3b5c] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white/80"
+            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ff2e7e] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white/80"
             aria-hidden="true"
           >
             {unread > 9 ? '9+' : unread}
@@ -203,11 +193,11 @@ function Chip({
   pulse?: boolean;
 }) {
   const tones = {
-    plain: 'bg-white/20 text-white',
-    gold: 'bg-[#ffd23f] text-[#3a2400]',
+    plain: 'bg-black/40 text-white backdrop-blur-sm',
+    gold: 'bg-[#ffc46b] text-[#3a2400]',
     pink: 'bg-white text-[#c4114f]',
-    violet: 'bg-[#2b0f4d]/70 text-white',
-    ink: 'bg-black/30 text-white',
+    violet: 'bg-[#4a1236]/70 text-white',
+    ink: 'bg-black/40 text-white backdrop-blur-sm',
   } as const;
   return (
     <span
@@ -223,15 +213,15 @@ function Chip({
 function Heat({ stars }: { stars: number }) {
   return (
     <span
-      className="ml-auto flex items-center gap-0.5 rounded-full bg-black/25 px-2 py-1"
+      className="ml-auto flex items-center gap-0.5 rounded-full bg-black/40 px-2 py-1 backdrop-blur-sm"
       aria-label={`Heat: ${stars} of ${HEAT_MAX} stars`}
     >
       {Array.from({ length: HEAT_MAX }, (_, i) => (
         <svg key={i} width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 2.5l2.9 6.1 6.6.7-4.9 4.5 1.4 6.6L12 17l-6 3.4 1.4-6.6L2.5 9.3l6.6-.7L12 2.5z"
-            fill={i < stars ? '#ff3b5c' : 'none'}
-            stroke={i < stars ? '#ff3b5c' : 'rgb(255 255 255 / 0.55)'}
+            fill={i < stars ? '#ff2e7e' : 'none'}
+            stroke={i < stars ? '#ff2e7e' : 'rgb(255 255 255 / 0.55)'}
             strokeWidth="1.6"
           />
         </svg>

@@ -28,7 +28,7 @@ export const CHANGELOG: Release[] = [
     notes: [
       'A weekly heist. Every Sunday a big job is planned around the habits you already have, in four stages that each pay, with a vault of XP at the end. The same real habits, seen as a week: a quiet Monday can be made up on Thursday.',
       'A twist on every day in the city: rush hour, the night shift, Payday and lucky streets each reward showing up in their own way, and every week deals a different order.',
-      'Your phone. Characters text you about your actual day: Dispatch, Rico who plans the heist, Coach Dee, and Future You, who quotes the reason you gave for an area back to you.',
+      'Your phone. Characters text you about your actual day: Radio Rani on the city radio, Bunty who plans the heist, Coach Dhillon, and Future You, who quotes the reason you gave for an area back to you.',
       'Levels now unlock things. Every new rank brings a paint job for your player card, and every trophy a title to wear under your name, with two new trophies for heists.',
       'Stats have more names to them: running grows Stamina, yoga Bendiness, sport Agility, and each kind of area has a few to choose from. Tap any stat on your player card to rename it.',
       'Fairer to what you have already earned: adding a habit later in the day no longer takes back a clean sweep or a bounty you claimed, and archiving one mid-week leaves the heist exactly where it was.',

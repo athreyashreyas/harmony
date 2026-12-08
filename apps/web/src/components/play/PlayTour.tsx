@@ -105,7 +105,7 @@ function dimPath(vw: number, vh: number, x: number, y: number, w: number, h: num
   );
 }
 
-const DIM = 'rgb(12 6 28 / 0.74)';
+const DIM = 'rgb(11 7 9 / 0.74)';
 
 function findTarget(target: string | undefined): HTMLElement | null {
   if (!target) return null;

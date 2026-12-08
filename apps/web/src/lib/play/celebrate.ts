@@ -12,7 +12,7 @@ import { HEAT_MAX, HEIST_STAGES } from './rules';
 import { sfx } from './sound';
 
 const XP_COLOR = `var(--play-xp, ${PW_XP})`;
-const GOLD_COLOR = 'var(--play-gold, #f5a300)';
+const GOLD_COLOR = 'var(--play-gold, #f59a3a)';
 
 interface Options {
   sound: boolean;
@@ -34,8 +34,8 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
     { text: `+${r.xp} XP`, color: XP_COLOR, size: 'mid' },
   ];
   if (r.bounty) lines.push({ text: 'Bounty ×2', color: GOLD_COLOR, size: 'small' });
-  if (r.chain >= 2) lines.push({ text: `Combo ×${r.chain}`, color: 'var(--play-pink, #f23d6d)', size: 'small' });
-  if (r.rested) lines.push({ text: 'Rested ×2', color: 'var(--play-violet, #7b2ff7)', size: 'small' });
+  if (r.chain >= 2) lines.push({ text: `Combo ×${r.chain}`, color: 'var(--play-pink, #ff2e7e)', size: 'small' });
+  if (r.rested) lines.push({ text: 'Rested ×2', color: 'var(--play-violet, #c13bd6)', size: 'small' });
   if (r.event) lines.push({ text: `${r.event.title} +${r.event.xp}`, color: 'var(--play-sun, #ff8a3d)', size: 'small' });
   if (r.heist && !r.heist.finale) lines.push({ text: `Heist +${r.heist.xp}`, color: GOLD_COLOR, size: 'small' });
   floatLines(at, lines);
@@ -104,7 +104,7 @@ export function celebrateTug(r: TugReward, rect: DOMRect | null, opts: Options):
   const at = anchor(rect);
   const stars = Math.max(1, Math.min(HEAT_MAX, r.heatAfter));
   floatLines(at, [
-    { text: `Heat ${'★'.repeat(stars)}`, color: '#ff3b5c', size: 'big' },
+    { text: `Heat ${'★'.repeat(stars)}`, color: '#ff2e7e', size: 'big' },
     { text: heatLine(), color: 'var(--ink-muted)', size: 'small' },
   ]);
   siren();

@@ -444,79 +444,150 @@
   --shadow-drag-a: 0.60;
 }
 
-/* Golden Hour: Open World by day. A sunset strip: hot pink on warm peach, plum
-   ink, with orange, violet and teal kept back for the game's HUD. The one couple
-   whose halves differ in hue on purpose: the sunset, and the neon it becomes. */
+/* Golden Hour: Open World by day. Blush pink and black, the strip at sunset:
+   near-black ink, hot pink for everything you press, and the player card set
+   on a sunset sinking into black. The couple's two halves share that card;
+   only the ground changes, from blush to night. */
 :root[data-theme='golden-hour'] {
-  --parchment-ground: #fff0e5; --parchment-ground-rgb: 255 240 229;
-  --parchment-surface: #fff8f3; --parchment-surface-rgb: 255 248 243;
-  --parchment-raised: #ffe1d0; --parchment-raised-rgb: 255 225 208;
-  --parchment-edge: #f6c4ac; --parchment-edge-rgb: 246 196 172;
+  --parchment-ground: #fff1f1; --parchment-ground-rgb: 255 241 241;
+  --parchment-surface: #fff9f8; --parchment-surface-rgb: 255 249 248;
+  --parchment-raised: #ffe2e5; --parchment-raised-rgb: 255 226 229;
+  --parchment-edge: #f3c3cc; --parchment-edge-rgb: 243 195 204;
 
-  --ink-strong: #2b0f2e; --ink-strong-rgb: 43 15 46;
-  --ink-body: #4e2a4b; --ink-body-rgb: 78 42 75;
-  --ink-muted: #7b5372; --ink-muted-rgb: 123 83 114;
-  --ink-faint: #a5809a; --ink-faint-rgb: 165 128 154;
+  --ink-strong: #140a10; --ink-strong-rgb: 20 10 16;
+  --ink-body: #3b2a34; --ink-body-rgb: 59 42 52;
+  --ink-muted: #6d5864; --ink-muted-rgb: 109 88 100;
+  --ink-faint: #9a8590; --ink-faint-rgb: 154 133 144;
 
-  --accent-emphasis: #a3133f; --accent-emphasis-rgb: 163 19 63;
-  --accent-base: #f23d6d; --accent-base-rgb: 242 61 109;
-  --accent-soft: #f66d92; --accent-soft-rgb: 246 109 146;
-  --accent-wash: #ffd5df; --accent-wash-rgb: 255 213 223;
-  --accent-tint: #ffeaef; --accent-tint-rgb: 255 234 239;
+  --accent-emphasis: #a30d4b; --accent-emphasis-rgb: 163 13 75;
+  --accent-base: #e8236f; --accent-base-rgb: 232 35 111;
+  --accent-soft: #f2588f; --accent-soft-rgb: 242 88 143;
+  --accent-wash: #ffd3e1; --accent-wash-rgb: 255 211 225;
+  --accent-tint: #ffeaf1; --accent-tint-rgb: 255 234 241;
   --on-accent: #fff8fa; --on-accent-rgb: 255 248 250;
 
-  /* The game's own colours: the three bands of a sunset, plus teal for XP. */
-  --play-sun: #ff8a3d;
-  --play-pink: #f23d6d;
-  --play-violet: #7b2ff7;
-  --play-xp: #00a9b7;
-  --play-gold: #f5a300;
-  --play-hud-ground: linear-gradient(118deg, #ff8a3d 0%, #f23d6d 48%, #7b2ff7 100%);
+  /* The game's own colours: the bands of a sunset over black. */
+  --play-sun: #ff8f4d;
+  --play-pink: #e8236f;
+  --play-violet: #b02fa0;
+  --play-xp: #e8236f;
+  --play-gold: #f59a3a;
+  /* Golden hour: the sun still up, lilac overhead melting to peach at the
+     waterline. The scene on the card (--hz-*) darkens plum as it nears. */
+  --play-hud-ground: linear-gradient(180deg, #5a2a86 0%, #8e3a98 22%, #c94c92 42%, #f2668a 58%, #ff8d7a 72%, #ffb27a 86%, #ffd29a 100%);
+  --hz-halo: #ffb98c;
+  --hz-sun: #fff0b8;
+  --hz-sun-rim: #ff7f3f;
+  --hz-sun-opacity: 1;
+  --hz-sun-drop: 0px;
+  --hz-stars: 0;
+  --hz-cloud-high: #d9649a;
+  --hz-cloud: #e8668e;
+  --hz-cloud-lit: #ffcf9e;
+  --hz-gull: #6e2a62;
+  --hz-far: #eba0ae;
+  --hz-far-lit: #ffd6b4;
+  --hz-bridge: #c46a92;
+  --hz-mid: #ad4e88;
+  --hz-mid-lit: #f59a92;
+  --hz-mid-face: #c4628f;
+  --hz-ledge: #8a3a72;
+  --hz-window: #ffe6bd;
+  --hz-lit: 0.4;
+  --hz-neon: 0;
+  --hz-neon-pink: #ff4f9a;
+  --hz-neon-peach: #ffc27a;
+  --hz-haze: #ffcf9e;
+  --hz-water-top: #ffc898;
+  --hz-water-bottom: #c85a8c;
+  --hz-reflect: 0.35;
+  --hz-glint: #fff4d8;
+  --hz-sail: #ffe2c4;
+  --hz-near: #4a1646;
+  --hz-near-lit: #e0708e;
+  --hz-ring: #6e2a62;
+  --hz-globe: #4a1646;
+  --hz-lamp: 0;
+  --hz-flag: #ff3d7f;
   --play-hud-ink: #ffffff;
-  --play-backdrop: radial-gradient(120% 60% at 50% -10%, rgb(255 138 61 / 0.30), transparent 60%),
-    radial-gradient(90% 50% at 100% 0%, rgb(242 61 109 / 0.18), transparent 70%);
+  --play-backdrop: linear-gradient(180deg, rgb(255 179 92 / 0.30) 0px, rgb(255 61 127 / 0.16) 280px, transparent 560px);
   --play-glow: 0 0 0 transparent;
 }
 
-/* Neon Nights: Open World after dark. Neon pink and cyan on midnight violet,
-   the strip once the sun is down. */
+/* Neon Nights: Open World after dark. Hot pink on black, the strip once the
+   sun is down, with the last of the sunset kept on the player card. */
 :root[data-theme='neon-nights'] {
   color-scheme: dark;
 
-  --parchment-ground: #0e0820; --parchment-ground-rgb: 14 8 32;
-  --parchment-surface: #1a1033; --parchment-surface-rgb: 26 16 51;
-  --parchment-raised: #261848; --parchment-raised-rgb: 38 24 72;
-  --parchment-edge: #3e2a66; --parchment-edge-rgb: 62 42 102;
+  --parchment-ground: #0a0709; --parchment-ground-rgb: 10 7 9;
+  --parchment-surface: #151014; --parchment-surface-rgb: 21 16 20;
+  --parchment-raised: #20171e; --parchment-raised-rgb: 32 23 30;
+  --parchment-edge: #3a2632; --parchment-edge-rgb: 58 38 50;
 
-  --ink-strong: #f8f2ff; --ink-strong-rgb: 248 242 255;
-  --ink-body: #ddd2f2; --ink-body-rgb: 221 210 242;
-  --ink-muted: #c0b0e0; --ink-muted-rgb: 192 176 224;
-  --ink-faint: #9a88c2; --ink-faint-rgb: 154 136 194;
+  --ink-strong: #fff4f7; --ink-strong-rgb: 255 244 247;
+  --ink-body: #ecdae2; --ink-body-rgb: 236 218 226;
+  --ink-muted: #c8b0bd; --ink-muted-rgb: 200 176 189;
+  --ink-faint: #9c8592; --ink-faint-rgb: 156 133 146;
 
-  --accent-emphasis: #ff9bd0; --accent-emphasis-rgb: 255 155 208;
-  --accent-base: #ff3d9a; --accent-base-rgb: 255 61 154;
-  --accent-soft: #e02d86; --accent-soft-rgb: 224 45 134;
-  --accent-wash: #4a1545; --accent-wash-rgb: 74 21 69;
-  --accent-tint: #2c0f33; --accent-tint-rgb: 44 15 51;
+  --accent-emphasis: #ff8db8; --accent-emphasis-rgb: 255 141 184;
+  --accent-base: #ff2e7e; --accent-base-rgb: 255 46 126;
+  --accent-soft: #e0236d; --accent-soft-rgb: 224 35 109;
+  --accent-wash: #4a1230; --accent-wash-rgb: 74 18 48;
+  --accent-tint: #2a0b1c; --accent-tint-rgb: 42 11 28;
   --on-accent: #fff5fa; --on-accent-rgb: 255 245 250;
 
   --rose-strong: #ff9ec0; --rose-strong-rgb: 255 158 192;
   --rose-base: #e985ab; --rose-base-rgb: 233 133 171;
-  --rose-wash: #3d2140; --rose-wash-rgb: 61 33 64;
+  --rose-wash: #3d1a2c; --rose-wash-rgb: 61 26 44;
   --sage-strong: #9fe6b4; --sage-strong-rgb: 159 230 180;
   --sage-base: #7fd39a; --sage-base-rgb: 127 211 154;
-  --sage-wash: #1d3328; --sage-wash-rgb: 29 51 40;
+  --sage-wash: #1a2a22; --sage-wash-rgb: 26 42 34;
 
-  --play-sun: #ff8a3d;
-  --play-pink: #ff3d9a;
-  --play-violet: #8b5cff;
-  --play-xp: #2de2e6;
-  --play-gold: #ffd23f;
-  --play-hud-ground: linear-gradient(118deg, #2a0f4d 0%, #4b1263 50%, #12224f 100%);
+  --play-sun: #ff8f4d;
+  --play-pink: #ff2e7e;
+  --play-violet: #c13bd6;
+  --play-xp: #ff7fb5;
+  --play-gold: #ffc46b;
+  /* Just after sunset: the sun has gone, its glow stays on the water, and
+     the hotels light up. Same scene, same bands, night colours. */
+  --play-hud-ground: linear-gradient(180deg, #0d0519 0%, #23093b 24%, #48104f 42%, #85185f 58%, #c42566 72%, #ff4e6a 86%, #ff8a5a 100%);
+  --hz-halo: #ff8a5c;
+  --hz-sun: #ffb070;
+  --hz-sun-rim: #ff6a55;
+  --hz-sun-opacity: 0;
+  --hz-sun-drop: 24px;
+  --hz-stars: 0.85;
+  --hz-cloud-high: #2e0b3a;
+  --hz-cloud: #7a1a5a;
+  --hz-cloud-lit: #ff6a7a;
+  --hz-gull: #1a0619;
+  --hz-far: #6a1a56;
+  --hz-far-lit: #b4386a;
+  --hz-bridge: #3a0f3a;
+  --hz-mid: #280a2a;
+  --hz-mid-lit: #6e1c4c;
+  --hz-mid-face: #3a0f36;
+  --hz-ledge: #3e1240;
+  --hz-window: #ffd08a;
+  --hz-lit: 0.95;
+  --hz-neon: 1;
+  --hz-neon-pink: #ff3d8f;
+  --hz-neon-peach: #ffb36b;
+  --hz-haze: #ff7a6a;
+  --hz-water-top: #ff6c68;
+  --hz-water-bottom: #2a0b2c;
+  --hz-reflect: 0.45;
+  --hz-glint: #ffb48a;
+  --hz-sail: #8a2a62;
+  --hz-near: #0b0709;
+  --hz-near-lit: #5e1a3c;
+  --hz-ring: #2a1424;
+  --hz-globe: #ffe2b0;
+  --hz-lamp: 1;
+  --hz-flag: #ff2e7e;
   --play-hud-ink: #ffffff;
-  --play-backdrop: radial-gradient(110% 55% at 50% -12%, rgb(255 61 154 / 0.22), transparent 62%),
-    radial-gradient(80% 45% at 0% 0%, rgb(45 226 230 / 0.12), transparent 70%);
-  --play-glow: 0 0 18px rgb(255 61 154 / 0.45);
+  --play-backdrop: linear-gradient(180deg, rgb(255 61 127 / 0.24) 0px, rgb(255 122 69 / 0.12) 260px, transparent 560px);
+  --play-glow: 0 0 18px rgb(255 46 126 / 0.40);
 
   /* Elevation on dark: the card is defined by its edge, not by a shadow. */
   --shadow-ring: var(--parchment-edge);
@@ -527,7 +598,7 @@
   --shadow-lift-a: 0.55;
   --shadow-lift-b: 0.35;
   --shadow-sheet-a: 0.45;
-  --shadow-fab-rgb: 255 61 154;
+  --shadow-fab-rgb: 255 46 126;
   --shadow-fab-a: 0.45;
   --shadow-nav-a: 0.40;
   --shadow-drag-a: 0.60;

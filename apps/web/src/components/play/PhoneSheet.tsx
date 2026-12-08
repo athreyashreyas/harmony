@@ -23,7 +23,7 @@ export default function PhoneSheet({
     <BottomSheet open={open} onClose={onClose} label="Messages">
       <div
         className="relative -mx-1 overflow-hidden rounded-[22px] px-3 pb-4 pt-3 text-white shadow-lift"
-        style={{ background: 'linear-gradient(170deg, #1a1030 0%, #2a1446 55%, #120a22 100%)' }}
+        style={{ background: 'linear-gradient(170deg, #120b10 0%, #2a0d1f 55%, #0b0709 100%)' }}
       >
         <div className="flex items-center justify-between px-1">
           <p className="pw-display text-xs tracking-[0.25em] text-white/70">Messages</p>
@@ -54,7 +54,7 @@ export default function PhoneSheet({
                     </span>
                     <span className="truncate text-[11px] text-white/45">{t.contact.role}</span>
                     {isNew && (
-                      <span className="ml-auto shrink-0 rounded-full bg-[#ff3b5c] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide">
+                      <span className="ml-auto shrink-0 rounded-full bg-[#ff2e7e] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide">
                         New
                       </span>
                     )}

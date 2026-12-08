@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import SunsetHorizon from './SunsetHorizon';
 import type { Area } from '@harmony/shared';
 import BottomSheet from '../BottomSheet/BottomSheet';
 import { hexToRgba } from '../../lib/color';
@@ -49,23 +50,29 @@ export default function PlayerSheet({
         className={`relative -mx-1 overflow-hidden rounded-[18px] px-4 py-4 text-white shadow-lift ${paint.animated ? 'pw-paint-shimmer' : ''}`}
         style={{ background: paint.ground }}
       >
-        <p className="pw-display text-xs tracking-[0.2em] opacity-85">Player card</p>
-        <p className="pw-display mt-1 text-4xl leading-none">{name}</p>
-        <p className="mt-1 text-sm font-semibold">
-          Level {state.level} · {state.rank.name}
-          {title && (
-            <>
-              {' · '}
-              <span className="rounded-md bg-black/25 px-1.5 py-px">“{title}”</span>
-            </>
-          )}
-        </p>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <Stat label="Total XP" value={state.xp.toLocaleString()} />
-          <Stat label="Trophies" value={`${state.trophies.length}/${catalogue.length}`} />
-          <Stat label="Next rank" value={state.nextRank ? `Lv ${state.nextRank.min}` : 'Max'} />
+        <SunsetHorizon sky={paint.id === 'stock'} />
+        <div className="relative">
+          <p className="pw-display text-xs tracking-[0.2em] opacity-85">Player card</p>
+          <p className="pw-display mt-1 text-4xl leading-none">{name}</p>
+          <p className="mt-1 text-sm font-semibold">
+            Level {state.level} · {state.rank.name}
+            {title && (
+              <>
+                {' · '}
+                <span className="rounded-md bg-black/25 px-1.5 py-px">“{title}”</span>
+              </>
+            )}
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <Stat label="Total XP" value={state.xp.toLocaleString()} />
+            <Stat label="Trophies" value={`${state.trophies.length}/${catalogue.length}`} />
+            <Stat label="Next rank" value={state.nextRank ? `Lv ${state.nextRank.min}` : 'Max'} />
+          </div>
+          {/* Leaves the bay in view, on dark glass so it reads over any of it. */}
+          <p className="mt-[76px] inline-block rounded-full bg-black/40 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-sm">
+            Next: {toNextRank}.
+          </p>
         </div>
-        <p className="mt-2 text-[11px] opacity-80">Next: {toNextRank}.</p>
       </div>
 
       <div className="mt-4 flex w-full rounded-full bg-parchment-raised p-0.5" role="tablist">
@@ -365,7 +372,7 @@ function Style({ state, userId }: { state: PlayState; userId: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-white/15 px-1 py-2">
+    <div className="rounded-xl bg-black/35 px-1 py-2 backdrop-blur-sm">
       <p className="pw-display text-xl leading-none">{value}</p>
       <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide opacity-85">{label}</p>
     </div>

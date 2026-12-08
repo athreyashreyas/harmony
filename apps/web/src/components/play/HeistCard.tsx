@@ -16,7 +16,9 @@ function timeLeft(today: string, endsOn: string): string {
   return `${n} days left`;
 }
 
-const GROUND = 'linear-gradient(118deg, #160c28 0%, #34174d 58%, #1d1035 100%)';
+// Dusk: the sky just after the sun has gone, black above and the last of the
+// light along the bottom edge.
+const GROUND = 'linear-gradient(180deg, #0b0709 0%, #1e0819 45%, #4a0f38 78%, #8a2346 100%)';
 
 export default function HeistCard({ heist, today }: { heist: Heist | null; today: string }) {
   if (!heist) {
@@ -26,7 +28,7 @@ export default function HeistCard({ heist, today }: { heist: Heist | null; today
           🕶️
         </span>
         <span className="min-w-0 flex-1">
-          <span className="pw-display block text-xs tracking-[0.2em] text-[#ffd23f]">Weekly heist</span>
+          <span className="pw-display block text-xs tracking-[0.2em] text-[#ffc46b]">Weekly heist</span>
           <span className="block text-sm text-white/85">
             The next one drops {nextHeistDay(today)}, once that week has at least {HEIST_MIN} jobs due from the habits
             you have by then.
@@ -54,7 +56,7 @@ export default function HeistCard({ heist, today }: { heist: Heist | null; today
       role="group"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="pw-display text-xs tracking-[0.2em] text-[#ffd23f]">🕶️ Weekly heist</span>
+        <span className="pw-display text-xs tracking-[0.2em] text-[#ffc46b]">🕶️ Weekly heist</span>
         <span className="shrink-0 text-[11px] font-semibold text-white/70">
           {pulled ? 'Pulled off' : timeLeft(today, heist.endsOn)}
         </span>
@@ -70,10 +72,13 @@ export default function HeistCard({ heist, today }: { heist: Heist | null; today
       {/* The track: the fill is jobs done, the pips are the four stages. */}
       {/* Inset so the end pips sit inside the card rather than over its edge. */}
       <div className="relative mx-2.5 mt-2.5 h-5" aria-hidden="true">
-        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/15" />
+        {/* Centred with margins rather than translate classes: Framer Motion
+            writes its own inline transform on anything it animates, which
+            would wipe a Tailwind translate and knock the piece off centre. */}
+        <div className="absolute inset-x-0 inset-y-0 my-auto h-1.5 rounded-full bg-white/15" />
         <motion.div
-          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full"
-          style={{ background: `linear-gradient(90deg, #ff8a3d, ${PW_GOLD})` }}
+          className="absolute inset-y-0 left-0 my-auto h-1.5 rounded-full"
+          style={{ background: 'linear-gradient(90deg, #ff3d7f, #ffa56b)' }}
           initial={false}
           animate={{ width: `${pct}%` }}
           transition={{ type: 'spring', stiffness: 140, damping: 22 }}
@@ -84,22 +89,26 @@ export default function HeistCard({ heist, today }: { heist: Heist | null; today
           const reached = heist.done >= t;
           const last = i === heist.thresholds.length - 1;
           return (
-            <motion.span
+            // The outer span places the pip's centre on its stage; only the
+            // inner one animates, so its transform cannot move the pip.
+            <span
               key={i}
-              className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ${
-                last ? 'h-5 w-5 text-[11px]' : 'h-3.5 w-3.5'
-              }`}
-              style={{
-                left: `${Math.round((t / heist.goal) * 100)}%`,
-                background: reached ? PW_GOLD : '#2a1840',
-                boxShadow: reached ? '0 0 10px rgb(255 210 63 / 0.7)' : 'inset 0 0 0 2px rgb(255 255 255 / 0.3)',
-              }}
-              initial={false}
-              animate={{ scale: reached ? [1.4, 1] : 1 }}
-              transition={{ duration: 0.4 }}
+              className={`absolute inset-y-0 my-auto ${last ? '-ml-2.5 h-5 w-5' : '-ml-[7px] h-3.5 w-3.5'}`}
+              style={{ left: `${Math.round((t / heist.goal) * 100)}%` }}
             >
-              {last && <span>{reached ? '💰' : '🔒'}</span>}
-            </motion.span>
+              <motion.span
+                className={`flex h-full w-full items-center justify-center rounded-full ${last ? 'text-[11px]' : ''}`}
+                style={{
+                  background: reached ? PW_GOLD : '#2a0d1f',
+                  boxShadow: reached ? '0 0 10px rgb(255 196 107 / 0.7)' : 'inset 0 0 0 2px rgb(255 255 255 / 0.3)',
+                }}
+                initial={false}
+                animate={{ scale: reached ? [1.4, 1] : 1 }}
+                transition={{ duration: 0.4 }}
+              >
+                {last && <span>{reached ? '💰' : '🔒'}</span>}
+              </motion.span>
+            </span>
           );
         })}
       </div>

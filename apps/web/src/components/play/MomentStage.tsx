@@ -204,17 +204,17 @@ function HeistTicket({ moment: m }: { moment: HeistMoment }) {
   return (
     <motion.div
       className="absolute top-[14%] w-[min(88vw,340px)] -rotate-2 rounded-2xl px-4 py-3 text-white shadow-lift"
-      style={{ background: 'linear-gradient(118deg, #1b1030 0%, #3a1a52 60%, #1b1030 100%)' }}
+      style={{ background: 'linear-gradient(118deg, #170d14 0%, #4a1236 60%, #170d14 100%)' }}
       initial={{ y: -120, rotate: -8 }}
       animate={{ y: 0, rotate: -2 }}
       exit={{ y: -120, opacity: 0 }}
       transition={{ type: 'spring', stiffness: 420, damping: 24 }}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="pw-display truncate text-xs tracking-[0.2em] text-[#ffd23f]">
+        <span className="pw-display truncate text-xs tracking-[0.2em] text-[#ffc46b]">
           Heist · stage {m.stage} of {m.stages}
         </span>
-        <span className="pw-display shrink-0 text-sm text-[#ffd23f]">+{m.xp} XP</span>
+        <span className="pw-display shrink-0 text-sm text-[#ffc46b]">+{m.xp} XP</span>
       </div>
       <p className="pw-display mt-1 text-3xl leading-none">{m.stageName}</p>
       <p className="mt-1 truncate text-xs text-white/75">
@@ -240,13 +240,13 @@ function HeistTicket({ moment: m }: { moment: HeistMoment }) {
 function HeistDone({ name, xp, line }: { name: string; xp: number; line: string }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#0d0618]/85" />
+      <div className="absolute inset-0 bg-[#0b0709]/85" />
       <div className="relative flex flex-col items-center text-center text-white">
         <div className="relative h-40 w-40">
           <motion.div
             aria-hidden="true"
             className="absolute inset-0 rounded-full"
-            style={{ background: 'radial-gradient(circle, rgb(255 210 63 / 0.85) 0%, rgb(255 138 61 / 0.35) 45%, transparent 70%)' }}
+            style={{ background: 'radial-gradient(circle, rgb(255 196 107 / 0.85) 0%, rgb(255 138 61 / 0.35) 45%, transparent 70%)' }}
             initial={{ scale: 0.2, opacity: 0 }}
             animate={{ scale: 1.25, opacity: 1 }}
             transition={{ delay: 0.55, duration: 0.5 }}
@@ -277,7 +277,7 @@ function HeistDone({ name, xp, line }: { name: string; xp: number; line: string 
           </motion.span>
         </div>
         <motion.p
-          className="pw-display mt-3 text-sm tracking-[0.25em] text-[#ffd23f]"
+          className="pw-display mt-3 text-sm tracking-[0.25em] text-[#ffc46b]"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8 }}
@@ -286,7 +286,7 @@ function HeistDone({ name, xp, line }: { name: string; xp: number; line: string 
         </motion.p>
         <motion.p
           className="pw-display text-6xl leading-none"
-          style={{ textShadow: '3px 3px 0 #f23d6d, 6px 6px 0 rgb(0 0 0 / 0.35)' }}
+          style={{ textShadow: '3px 3px 0 #ff2e7e, 6px 6px 0 rgb(0 0 0 / 0.35)' }}
           initial={{ scale: 1.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.9, type: 'spring', stiffness: 420, damping: 18 }}
@@ -294,7 +294,7 @@ function HeistDone({ name, xp, line }: { name: string; xp: number; line: string 
           Heist complete
         </motion.p>
         <motion.p
-          className="pw-display mt-2 text-3xl text-[#ffd23f]"
+          className="pw-display mt-2 text-3xl text-[#ffc46b]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1.1 }}
@@ -336,7 +336,7 @@ function Banner({
       <p className="pw-display text-sm tracking-[0.2em] opacity-90">{eyebrow}</p>
       <motion.p
         className={`pw-display leading-none ${big ? 'text-6xl' : 'text-5xl'}`}
-        style={{ textShadow: '3px 3px 0 rgb(20 6 30 / 0.45)' }}
+        style={{ textShadow: '3px 3px 0 rgb(11 7 9 / 0.45)' }}
         initial={{ scale: 1.6, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.12, type: 'spring', stiffness: 420, damping: 18 }}
@@ -363,21 +363,19 @@ function LevelUp({
 }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#12051f]/80" />
-      <div className="absolute left-1/2 top-[42%] h-[140vmax] w-[140vmax] -translate-x-1/2 -translate-y-1/2 opacity-40">
-        <div
-          className="pw-rays h-full w-full rounded-full"
-          style={{
-            background:
-              'repeating-conic-gradient(from 0deg, rgb(255 210 63 / 0.55) 0deg 8deg, transparent 8deg 22deg)',
-            maskImage: 'radial-gradient(circle, black 0%, transparent 60%)',
-            WebkitMaskImage: 'radial-gradient(circle, black 0%, transparent 60%)',
-          }}
-        />
-      </div>
+      <div className="absolute inset-0 bg-[#0b0709]/80" />
+      {/* A low sun behind the number: hot pink fading through peach into the
+          night, rather than a cartoon sunburst. */}
+      <div
+        className="absolute left-1/2 top-[42%] h-[120vmax] w-[120vmax] -translate-x-1/2 -translate-y-1/2"
+        style={{
+          background:
+            'radial-gradient(circle, rgb(255 61 127 / 0.55) 0%, rgb(255 120 110 / 0.30) 18%, rgb(255 165 107 / 0.12) 32%, transparent 55%)',
+        }}
+      />
       <div className="relative flex flex-col items-center text-center text-white">
         <motion.p
-          className="pw-display text-2xl tracking-[0.25em] text-[#ffd23f]"
+          className="pw-display text-2xl tracking-[0.25em] text-[#ffc46b]"
           initial={{ y: -20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
         >
@@ -386,7 +384,7 @@ function LevelUp({
         <motion.p
           className="pw-display text-[132px] leading-[0.95]"
           style={{
-            background: 'linear-gradient(180deg, #fff6c9 0%, #ffd23f 40%, #ff8a3d 70%, #f23d6d 100%)',
+            background: 'linear-gradient(180deg, #ffeedd 0%, #ffc46b 40%, #ff8a3d 70%, #ff2e7e 100%)',
             WebkitBackgroundClip: 'text',
             backgroundClip: 'text',
             color: 'transparent',
@@ -400,7 +398,7 @@ function LevelUp({
         </motion.p>
         {rankName && (
           <motion.p
-            className="pw-display mt-1 rounded-md bg-white px-3 py-1 text-lg text-[#2b0f2e]"
+            className="pw-display mt-1 rounded-md bg-white px-3 py-1 text-lg text-[#140a10]"
             initial={{ scale: 0, rotate: 8 }}
             animate={{ scale: 1, rotate: -2 }}
             transition={{ delay: 0.45, type: 'spring', stiffness: 500, damping: 16 }}
@@ -448,11 +446,13 @@ function LevelUp({
 function LootDrop({ value }: { value: number }) {
   return (
     <div className="relative flex flex-col items-center">
-      {/* A soft dark pool, so the white type holds on the light themes too. */}
+      {/* A soft dark pool, so the white type holds on the light themes too.
+          Centred with margins: the scale animation's inline transform would
+          override a translate class and push it off centre. */}
       <motion.div
         aria-hidden="true"
-        className="absolute left-1/2 top-1/2 h-[280px] w-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-        style={{ background: 'radial-gradient(circle, rgb(18 5 31 / 0.5) 0%, rgb(18 5 31 / 0.25) 45%, transparent 70%)' }}
+        className="absolute left-1/2 top-1/2 -ml-[140px] -mt-[140px] h-[280px] w-[280px] rounded-full"
+        style={{ background: 'radial-gradient(circle, rgb(11 7 9 / 0.5) 0%, rgb(11 7 9 / 0.25) 45%, transparent 70%)' }}
         initial={{ opacity: 0, scale: 0.6 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
@@ -472,10 +472,10 @@ function LootDrop({ value }: { value: number }) {
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.55, type: 'spring', stiffness: 520, damping: 14 }}
       >
-        <span className="pw-display whitespace-nowrap text-sm tracking-[0.2em] text-[#ffd23f]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.5)' }}>
+        <span className="pw-display whitespace-nowrap text-sm tracking-[0.2em] text-[#ffc46b]" style={{ textShadow: '2px 2px 0 rgb(0 0 0 / 0.5)' }}>
           Loot drop
         </span>
-        <span className="pw-display whitespace-nowrap text-6xl text-white" style={{ textShadow: '3px 3px 0 #f23d6d, 6px 6px 0 rgb(0 0 0 / 0.35)' }}>
+        <span className="pw-display whitespace-nowrap text-6xl text-white" style={{ textShadow: '3px 3px 0 #ff2e7e, 6px 6px 0 rgb(0 0 0 / 0.35)' }}>
           +{value} XP
         </span>
       </motion.div>
@@ -516,10 +516,10 @@ function TrophyLane({ toasts, sound }: { toasts: TrophyToast[]; sound: boolean }
               {head.trophy.icon}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="pw-display block text-xs tracking-[0.18em] text-[#ffd23f]">Trophy unlocked</span>
+              <span className="pw-display block text-xs tracking-[0.18em] text-[#ffc46b]">Trophy unlocked</span>
               <span className="pw-display block truncate text-xl leading-tight">{head.trophy.name}</span>
               <span className="block truncate text-xs text-white/80">{head.trophy.how}</span>
-              <span className="block truncate text-[11px] font-semibold text-[#ffd23f]">New title to wear · {head.trophy.title}</span>
+              <span className="block truncate text-[11px] font-semibold text-[#ffc46b]">New title to wear · {head.trophy.title}</span>
             </span>
           </motion.button>
         )}

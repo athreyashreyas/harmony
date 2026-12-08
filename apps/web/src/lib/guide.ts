@@ -233,7 +233,7 @@ export const GUIDE: GuideSection[] = [
     title: 'Your phone, paint jobs and titles',
     summary: 'Texts about your real day, and a card that shows how far you have come.',
     body: [
-      'Tap the phone on your player card for texts from the city: Dispatch with the day\'s event and bounty, Rico with the heist, Coach Dee on your week, and Future You, who quotes the reason you gave for an area back to you. Every text is written from what you actually did.',
+      'Tap the phone on your player card for texts from the city: Radio Rani with the day\'s event and bounty, Bunty with the heist, Coach Dhillon on your week, and Future You, who quotes the reason you gave for an area back to you. Every text is written from what you actually did.',
       'Every new rank unlocks a paint job for your card, and every trophy a title to wear under your name. Pick them under Style on the player card. To call a stat something else, tap its name under Becoming: the points stay exactly where they are.',
     ],
     art: 'phone',

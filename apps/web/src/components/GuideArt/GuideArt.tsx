@@ -554,7 +554,7 @@ function HeatArt() {
   return (
     <div className="flex w-full max-w-[240px] flex-col items-center gap-3">
       <span className="text-xl tracking-[0.15em]" aria-hidden="true">
-        <span style={{ color: '#FF3B5C' }}>★★</span>
+        <span style={{ color: '#FF2E7E' }}>★★</span>
         <span className="text-ink-faint opacity-40">★★★</span>
       </span>
       <div className="grid grid-cols-3 gap-2">
@@ -610,7 +610,7 @@ function RadarArt() {
         animate={{ rotate: 360 }}
         transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
       >
-        <path d={`M${cx} ${cy} L${cx} ${cy - 48} A48 48 0 0 1 ${cx + 48 * Math.sin(0.6)} ${cy - 48 * Math.cos(0.6)} Z`} fill="#FF5E8A" opacity="0.22" />
+        <path d={`M${cx} ${cy} L${cx} ${cy - 48} A48 48 0 0 1 ${cx + 48 * Math.sin(0.6)} ${cy - 48 * Math.cos(0.6)} Z`} fill="#FF3D7F" opacity="0.22" />
       </motion.g>
       <circle cx={cx + 52 * Math.sin(0.5)} cy={cy - 52 * Math.cos(0.5)} r="3" fill="#9E343C" />
       <circle cx={cx + 52 * Math.sin(2.1)} cy={cy - 52 * Math.cos(2.1)} r="3" fill="none" stroke="#404780" strokeWidth="1.5" />
@@ -622,7 +622,7 @@ function RadarArt() {
   );
 }
 
-const HEIST_GROUND = 'linear-gradient(118deg, #160c28 0%, #34174d 58%, #1d1035 100%)';
+const HEIST_GROUND = 'linear-gradient(118deg, #0b0709 0%, #2a0d1f 58%, #3d1030 100%)';
 
 function HeistArt() {
   usePlayType();
@@ -640,10 +640,10 @@ function HeistArt() {
         </span>
       </div>
       <div className="relative mt-2 h-4">
-        <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/15" />
+        <span className="absolute inset-x-0 inset-y-0 my-auto h-1 rounded-full bg-white/15" />
         <motion.span
-          className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full"
-          style={{ background: `linear-gradient(90deg, #ff8a3d, ${PW_GOLD})` }}
+          className="absolute inset-y-0 left-0 my-auto h-1 rounded-full"
+          style={{ background: 'linear-gradient(90deg, #ff3d7f, #ffa56b)' }}
           initial={{ width: '30%' }}
           animate={{ width: '62%' }}
           transition={{ duration: 1.2, repeat: Infinity, repeatType: 'reverse', repeatDelay: 1.2 }}
@@ -652,7 +652,7 @@ function HeistArt() {
           <span
             key={p}
             className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ left: `${p}%`, background: i < 2 ? PW_GOLD : '#2a1840', boxShadow: i < 2 ? 'none' : 'inset 0 0 0 1.5px rgb(255 255 255 / 0.3)' }}
+            style={{ left: `${p}%`, background: i < 2 ? PW_GOLD : '#2a0d1f', boxShadow: i < 2 ? 'none' : 'inset 0 0 0 1.5px rgb(255 255 255 / 0.3)' }}
           />
         ))}
       </div>
@@ -668,11 +668,11 @@ function HeistArt() {
 function PhoneArt() {
   usePlayType();
   const texts = [
-    { avatar: '🕶️', name: 'Rico', tint: PW_GOLD, text: 'Gear up: done. 7 of 13 and we are halfway to the vault.' },
-    { avatar: '🔮', name: 'Future You', tint: '#B388FF', text: 'You said Reading matters because “I want to think more clearly.”' },
+    { avatar: '🕶️', name: 'Bunty', tint: PW_GOLD, text: 'Gear up: done. 7 of 13 and we are halfway to the vault.' },
+    { avatar: '🔮', name: 'Future You', tint: '#E59BFF', text: 'You said Reading matters because “I want to think more clearly.”' },
   ];
   return (
-    <div className="w-full max-w-[240px] space-y-2 rounded-[16px] p-2.5" style={{ background: 'linear-gradient(170deg, #1a1030 0%, #2a1446 100%)' }}>
+    <div className="w-full max-w-[240px] space-y-2 rounded-[16px] p-2.5" style={{ background: 'linear-gradient(170deg, #120b10 0%, #2a0d1f 100%)' }}>
       {texts.map((t, i) => (
         <motion.div
           key={t.name}

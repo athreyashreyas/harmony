@@ -53,8 +53,8 @@
   letter-spacing: 0.02em;
   line-height: 1;
   animation: pw-float 1.9s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-  text-shadow: 2px 2px 0 rgb(20 6 30 / 0.85);
-  -webkit-text-stroke: 0.5px rgb(20 6 30 / 0.35);
+  text-shadow: 2px 2px 0 rgb(11 7 9 / 0.85);
+  -webkit-text-stroke: 0.5px rgb(11 7 9 / 0.35);
 }
 .pw-float-line.big { font-size: 30px; }
 .pw-float-line.mid { font-size: 19px; }
@@ -134,12 +134,8 @@
 .pw-blip { transform-box: fill-box; transform-origin: center; animation: pw-blip 1.6s ease-in-out infinite; }
 @keyframes pw-blip { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.6; } }
 
-/* Level up: rays turning slowly behind the number. */
-.pw-rays { animation: pw-spin-slow 9s linear infinite; }
-@keyframes pw-spin-slow { to { transform: rotate(360deg); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .pw-sweep, .pw-blip, .pw-rays, .pw-pulse, .pw-xpbar-shine { animation: none !important; }
+  .pw-sweep, .pw-blip, .pw-pulse, .pw-xpbar-shine { animation: none !important; }
   #root.pw-shake-1, #root.pw-shake-2 { animation: none !important; }
   .pw-float-line { animation-duration: 1.4s; }
 }
@@ -155,4 +151,23 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pw-paint-shimmer { animation: none; }
+}
+
+/* The sunset scene on the card (SunsetHorizon): small, slow signs of life.
+   The sun's path shimmers, a speedboat crosses the bay about once a minute,
+   the high clouds and the gulls drift, and a few stars twinkle at night. */
+.hz-shimmer-a { animation: hz-shimmer 2.8s ease-in-out infinite; }
+.hz-shimmer-b { animation: hz-shimmer 3.7s ease-in-out 0.9s infinite; }
+@keyframes hz-shimmer { 50% { opacity: 0.3; } }
+.hz-twinkle { animation: hz-twinkle 4.5s ease-in-out infinite; }
+@keyframes hz-twinkle { 50% { opacity: 0.2; } }
+.hz-boat { animation: hz-boat 72s linear -30s infinite; }
+@keyframes hz-boat { from { transform: translateX(-60px); } to { transform: translateX(660px); } }
+.hz-drift { animation: hz-drift 34s ease-in-out infinite alternate; }
+@keyframes hz-drift { to { transform: translateX(16px); } }
+.hz-birds { animation: hz-birds 22s ease-in-out infinite alternate; }
+@keyframes hz-birds { 50% { transform: translate(-8px, -2px); } 100% { transform: translate(-18px, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .hz-shimmer-a, .hz-shimmer-b, .hz-twinkle, .hz-boat, .hz-drift, .hz-birds { animation: none; }
+  .hz-boat { transform: translateX(250px); }
 }

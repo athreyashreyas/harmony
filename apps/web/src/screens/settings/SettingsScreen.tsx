@@ -11,6 +11,7 @@ import { enablePush, pushReadiness, type PushReadiness } from '../../lib/push/su
 import { requestSunLocation, useTheme } from '../../lib/theme/theme';
 import { CALM_PAIRS, PLAY_PAIRS, pairFor, type ThemeMeta } from '../../lib/theme/themes';
 import { ensurePlayFont } from '../../lib/play/font';
+import { PW_SUNSET } from '../../lib/play/palette';
 import { markTourSeen, usePlay, usePlayMode } from '../../lib/play/usePlay';
 import { supabase } from '../../lib/supabase/client';
 import { INTERACTIVE_TIMEOUT_MS, withTimeout } from '../../lib/timeout';
@@ -272,13 +273,13 @@ export default function SettingsScreen() {
             calm themes below, set on the game's own sunset. */}
         <div
           className="mt-4 overflow-hidden rounded-[16px] p-1 shadow-lift"
-          style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF5E8A 48%, #7B3FE4 100%)' }}
+          style={{ background: PW_SUNSET }}
         >
           <div className="px-3 pb-3 pt-3 text-white">
             <p className="pw-display text-[11px] tracking-[0.25em] opacity-90">Open World</p>
             <p className="pw-display mt-1 text-[28px] leading-none">Your life is the game</p>
             <p className="mt-1.5 text-xs leading-relaxed opacity-95">
-              Do your habits in real life and get paid for it the second you tick them: +2 to a stat, XP, levels,
+              Do your habits in real life and get paid for it the second you tick them: stat points, XP, levels,
               bounties, loot and trophies. Nothing to play on screen. Switch back any time.
             </p>
           </div>

@@ -9,6 +9,7 @@ import { useTheme } from '../theme/theme';
 import { useUserData } from '../useUserData';
 import { useSettings } from '../../store/useSettings';
 import { computePlay, type PlayInput, type PlayState } from './engine';
+import { mergeLogs } from './history';
 
 // Open World's own state: a few per-device preferences, and the slice of
 // history older than the app's live 60-day log window, which levels and
@@ -24,6 +25,16 @@ const PREFS_KEY = 'harmony.play.prefs';
 const TOUR_KEY = 'harmony.play.tour.';
 /** Must match the window recentLogsForUser loads (lib/db/queries.ts). */
 const LIVE_WINDOW_DAYS = 60;
+/** How far the archive reaches into the live window. The live logs reload on
+ *  every sync while the archive is read less often, so their edges drift
+ *  apart day by day; the overlap keeps a day from falling between them. */
+const ARCHIVE_OVERLAP_DAYS = 7;
+
+/** The first day the live window holds, as of today (as recentLogsForUser
+ *  reckons it). */
+function liveWindowStart(): string {
+  return isoDaysAgo(LIVE_WINDOW_DAYS);
+}
 
 interface PlayPrefs {
   /** Game sounds in Open World. On by default: it is a game. */
@@ -91,8 +102,8 @@ export const usePlay = create<PlayStore>((set, get) => ({
     try {
       const [habits, logs] = await Promise.all([habitsForUser(userId), allLogsForUser(userId)]);
       if (req !== historyRequest) return;
-      const windowStart = isoDaysAgo(LIVE_WINDOW_DAYS - 1);
-      set({ history: { userId, habits, archive: logs.filter((l) => l.date < windowStart) } });
+      const cutoff = isoDaysAgo(LIVE_WINDOW_DAYS - ARCHIVE_OVERLAP_DAYS);
+      set({ history: { userId, habits, archive: logs.filter((l) => l.date < cutoff) } });
     } catch {
       // The local database could not be read. Play on the live window alone
       // rather than holding the whole game back; the next reload tries again.
@@ -132,14 +143,6 @@ export function markTourSeen(userId: string, seen = true): void {
 
 const EMPTY_RITUALS: Ritual[] = [];
 
-/** The live window merged with the older archive, live copies winning, so a
- *  log edited today is never counted twice or read stale. */
-function mergeLogs(archive: Log[], live: Log[]): Log[] {
-  if (archive.length === 0) return live;
-  const liveIds = new Set(live.map((l) => l.id));
-  return [...archive.filter((l) => !liveIds.has(l.id)), ...live];
-}
-
 /** Everything the engine needs, or null until the user's data (and the
  *  history older than the live window) has loaded. Waiting for the history
  *  keeps a tick from being scored against a partial past, which could
@@ -151,14 +154,17 @@ export function usePlayInput(enabled: boolean): PlayInput | null {
   const loadHistory = usePlay((s) => s.loadHistory);
   const userId = profile?.id;
 
-  // Reread the archive when the game turns on, and whenever the habit list
-  // changes (an archive or a new habit changes how the past reads).
+  // Reread the archive when the game turns on, and when the set of habits
+  // changes (an archive or a new habit changes how the past reads). Keyed on
+  // ids and archive stamps rather than the array itself, so a reorder or a
+  // weight change, which rebuild the list, do not cost a full read of history.
+  const habitKey = useMemo(() => habits.map((h) => `${h.id}:${h.archivedAt ?? ''}`).join('|'), [habits]);
+  // Read each render so the board rolls over at midnight on the next one, and
+  // the archive is reread once a day so its edge keeps up with the live window.
+  const today = todayISO();
   useEffect(() => {
     if (enabled && userId) void loadHistory(userId);
-  }, [enabled, userId, habits, loadHistory]);
-
-  // Read each render so the board rolls over at midnight on the next one.
-  const today = todayISO();
+  }, [enabled, userId, habitKey, today, loadHistory]);
 
   return useMemo(() => {
     if (!enabled || !loaded || !userId) return null;
@@ -168,7 +174,7 @@ export function usePlayInput(enabled: boolean): PlayInput | null {
       areas,
       habits,
       history: mine.habits.length > 0 ? mine.habits : undefined,
-      logs: mergeLogs(mine.archive, logs),
+      logs: mergeLogs(mine.archive, logs, liveWindowStart()),
       rituals,
       today,
     };

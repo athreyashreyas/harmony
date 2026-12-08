@@ -50,7 +50,17 @@ export default function PlayHud({
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Level ${state.level}, ${state.rank.name}. Open your player card.`}
+        // The label stands in for everything drawn inside, so it carries the
+        // same news: level, XP to go, today's board, and the bounty.
+        aria-label={[
+          `Level ${state.level}, ${state.rank.name}.`,
+          `${state.into} of ${state.need} XP to the next level.`,
+          jobIds.length > 0 ? `${doneIds.length} of ${jobIds.length} jobs done today.` : 'No jobs today.',
+          bountyName && !bountyDone ? `Bounty on ${bountyName}.` : '',
+          'Open your player card.',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         className="relative block w-full overflow-hidden rounded-[18px] px-4 pb-4 pt-3.5 text-left shadow-lift"
         style={{ background: 'var(--play-hud-ground)', color: 'var(--play-hud-ink)' }}
       >
@@ -109,9 +119,7 @@ export default function PlayHud({
         </span>
 
         <span className="relative mt-3 flex flex-wrap items-center gap-1.5">
-          <Chip>
-            Jobs {doneIds.length}/{jobIds.length}
-          </Chip>
+          <Chip>{jobIds.length > 0 ? `Jobs ${doneIds.length}/${jobIds.length}` : 'Free roam'}</Chip>
           {bountyName && !bountyDone && <Chip tone="gold">🎯 Bounty · {bountyName}</Chip>}
           {restedLeft > 0 && <Chip tone="violet">Rested ×2 · {restedLeft} left</Chip>}
           {combo && combo.chain >= 2 && (

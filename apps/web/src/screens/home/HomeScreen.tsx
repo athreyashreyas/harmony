@@ -25,11 +25,9 @@ import PlayerSheet from '../../components/play/PlayerSheet';
 import PlayHud from '../../components/play/PlayHud';
 import PlayTour from '../../components/play/PlayTour';
 import Radar from '../../components/play/Radar';
-import { celebrateTick, celebrateTug, celebrateUndo, littleWin } from '../../lib/play/celebrate';
 import { radarCaption } from '../../lib/play/copy';
-import { rewardForTick, rewardForTug, xpLostByUntick } from '../../lib/play/reward';
-import { XP } from '../../lib/play/rules';
-import { markTourSeen, tourSeen, usePlay, usePlayInput, usePlayMode, usePlayState } from '../../lib/play/usePlay';
+import { usePlayMode } from '../../lib/play/usePlay';
+import { useHomePlay } from './useHomePlay';
 import { ritualHabits } from '../../lib/rituals';
 import { archiveArea, saveArea, saveHabit } from '../../lib/db/queries';
 import { createHabit } from '../../lib/domain';
@@ -110,15 +108,8 @@ export default function HomeScreen() {
   const [ritualEditing, setRitualEditing] = useState<Ritual | null | undefined>(undefined);
 
   // Open World: the game reading of the same real life, on only while one of
-  // its themes is chosen. Everything is derived from logs, so switching back to
-  // a calm theme leaves nothing behind.
+  // its themes is chosen. The rest of its wiring is in useHomePlay, below.
   const play = usePlayMode();
-  const playInput = usePlayInput(play);
-  const playState = usePlayState(playInput);
-  const playSound = usePlay((s) => s.sound);
-  const littleWins = usePlay((s) => s.littleWins);
-  const [playerOpen, setPlayerOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
   const [playingRitual, setPlayingRitual] = useState<Ritual | null>(null);
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -302,48 +293,6 @@ export default function HomeScreen() {
 
   const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
 
-  // Every tick and untick goes through here. The reward is worked out from the
-  // state before the log is written, so it says exactly what this tick earned,
-  // and it lands the same instant the check fills.
-  function handleToggle(habit: Habit, rect: DOMRect | null) {
-    const wasDone = doneIds.has(habit.id);
-    if (play && playInput && playState) {
-      const opts = { sound: playSound };
-      if (wasDone) celebrateUndo(habit.polarity === 'ease' ? 0 : xpLostByUntick(playState, habit.id, today), rect, opts);
-      else if (habit.polarity === 'ease') celebrateTug(rewardForTug(playInput, habit), rect, opts);
-      else celebrateTick(rewardForTick(playInput, habit), rect, opts);
-    } else if (!play && littleWins && !wasDone && habit.polarity !== 'ease') {
-      const area = areaById.get(habit.areaId);
-      if (area) littleWin(area.name, area.color, rect);
-    }
-    void toggle(habit);
-  }
-
-  const habitName = useCallback((id: string) => habits.find((h) => h.id === id)?.name, [habits]);
-  const bountyId = playState?.today.bountyId ?? null;
-  const restedNow = (playState?.today.restedLeft ?? 0) > 0;
-
-  // The first time Open World opens on this device, once there is a board to
-  // show, walk through it. Delayed a beat so the list has laid out.
-  const userId = profile?.id;
-  useEffect(() => {
-    if (!play || !loaded || !userId || !playState || habits.length === 0 || tourOpen) return;
-    if (tourSeen(userId)) return;
-    const t = window.setTimeout(() => setTourOpen(true), 700);
-    return () => window.clearTimeout(t);
-  }, [play, loaded, userId, playState, habits.length, tourOpen]);
-
-  function finishTour() {
-    if (userId) markTourSeen(userId);
-    setTourOpen(false);
-  }
-  function replayTour() {
-    setPlayerOpen(false);
-    setView('today');
-    // Let the sheet slide away before the spotlight looks for its targets.
-    window.setTimeout(() => setTourOpen(true), 380);
-  }
-
   // The list in the chosen order. Priority = area order, then habit order.
   const sortedHabits = useMemo(() => {
     const byPriority = (a: Habit, b: Habit) => {
@@ -367,9 +316,25 @@ export default function HomeScreen() {
     return [...shownHabits].sort(cmp);
   }, [shownHabits, sortBy, areaById, doneIds]);
 
-  // Which cards the tour points at: the first open job that is not the bounty,
-  // and the bounty itself while it is still up for grabs.
-  const tourJobId = play ? (sortedHabits.find((h) => h.id !== bountyId && !doneIds.has(h.id))?.id ?? null) : null;
+  const game = useHomePlay({
+    play,
+    userId: profile?.id,
+    loaded,
+    areas,
+    habits,
+    doneIds,
+    today,
+    ordered: sortedHabits,
+    onBeforeTour: () => setView('today'),
+  });
+  const playState = game.state;
+
+  // Every tick and untick goes through here: the reward lands the same
+  // instant the check fills, then the log is written.
+  function handleToggle(habit: Habit, rect: DOMRect | null) {
+    game.celebrate(habit, rect);
+    void toggle(habit);
+  }
 
   const noteForToday = noteHabit
     ? (logs.find((l) => l.habitId === noteHabit.id && l.date === today)?.note ?? '')
@@ -450,9 +415,9 @@ export default function HomeScreen() {
           <PlayHud
             name={profile.firstName.trim()}
             state={playState}
-            bountyName={bountyId ? (habitName(bountyId) ?? null) : null}
+            bountyName={game.bountyName}
             hasTugs={habits.some((h) => h.polarity === 'ease')}
-            onOpen={() => setPlayerOpen(true)}
+            onOpen={game.player.show}
           />
         </div>
       )}
@@ -470,7 +435,7 @@ export default function HomeScreen() {
       )}
 
       <div className="mt-8">
-        {loaded && (!play || playState) ? (
+        {loaded && game.ready ? (
           <>
             <div ref={bloomRef}>
               {play && playState ? (
@@ -494,7 +459,7 @@ export default function HomeScreen() {
               )}
             </div>
             <p className="mt-4 text-center text-sm text-ink-muted">
-              {play && playState ? radarCaption(playState, habitName) : bloomCaption(activities)}
+              {playState ? radarCaption(playState, game.habitName) : bloomCaption(activities)}
             </p>
           </>
         ) : (
@@ -587,17 +552,8 @@ export default function HomeScreen() {
                       habit={habit}
                       area={area}
                       done={doneIds.has(habit.id)}
-                      play={
-                        play && playState
-                          ? {
-                              xp: XP.base + (habit.id === bountyId ? XP.bounty : 0) + (restedNow ? XP.rested : 0),
-                              bounty: habit.id === bountyId,
-                            }
-                          : undefined
-                      }
-                      tourTarget={
-                        habit.id === tourJobId ? 'job' : habit.id === bountyId && !doneIds.has(habit.id) ? 'bounty' : undefined
-                      }
+                      play={game.cardPlay(habit)}
+                      tourTarget={game.tourTarget(habit)}
                       onToggle={(rect) => handleToggle(habit, rect)}
                       onOpen={() => openHabit(habit.id)}
                       onLongPress={() => setNoteHabit(habit)}
@@ -774,14 +730,14 @@ export default function HomeScreen() {
         <>
           <MomentStage />
           <PlayerSheet
-            open={playerOpen}
-            onClose={() => setPlayerOpen(false)}
+            open={game.player.open}
+            onClose={game.player.hide}
             name={profile.firstName.trim()}
             state={playState}
             areas={areas}
-            onReplayTour={replayTour}
+            onReplayTour={game.tour.replay}
           />
-          <PlayTour open={tourOpen} onDone={finishTour} />
+          <PlayTour open={game.tour.open} onDone={game.tour.finish} />
         </>
       )}
     </TabScreen>

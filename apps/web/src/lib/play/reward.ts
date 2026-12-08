@@ -81,11 +81,18 @@ function syntheticLog(habit: Habit, now: number): Log {
 }
 
 /** The reward for tending `habit` right now. `input.logs` must not already
- *  hold today's log for it (the caller only asks before the tick lands). */
-export function rewardForTick(input: PlayInput, habit: Habit, now: number = Date.now()): TickReward {
+ *  hold today's log for it (the caller only asks before the tick lands). Pass
+ *  the current state when it is to hand: it is the "before", and saves a pass
+ *  of the engine inside the tap. */
+export function rewardForTick(
+  input: PlayInput,
+  habit: Habit,
+  now: number = Date.now(),
+  current?: PlayState,
+): TickReward {
   const today = todayISO(new Date(now));
   const tick = syntheticLog(habit, now);
-  const before = computePlay({ ...input, today });
+  const before = current && current.today.date === today ? current : computePlay({ ...input, today });
   const after = computePlay({ ...input, logs: [...input.logs, tick], today });
   const award = after.awards.get(TICK_ID);
   const area = input.areas.find((a) => a.id === habit.areaId) ?? null;
@@ -143,12 +150,24 @@ export function rewardForTick(input: PlayInput, habit: Habit, now: number = Date
   };
 }
 
-/** What untapping `habit` today gives back, for the quiet "undo" float. */
-export function xpLostByUntick(state: PlayState, habitId: string, today: string = todayISO()): number {
-  for (const award of state.awards.values()) {
-    if (award.habitId === habitId && award.date === today) return award.xp;
-  }
-  return 0;
+/** What untapping `habit` today takes back, for the quiet "undo" float: the
+ *  whole difference, so a clean sweep or ritual bonus the tick completed goes
+ *  with it, and the number matches what the HUD then shows. Pass the current
+ *  state when it is already to hand to save one pass of the engine. */
+export function xpLostByUntick(
+  input: PlayInput,
+  habitId: string,
+  today: string = todayISO(),
+  current?: PlayState,
+): number {
+  // Remove the one row the toggle will remove (the first match, as useLogs
+  // finds it). If two devices both logged it offline, the habit stays done
+  // after the untick, and this says so by coming back as 0.
+  const i = input.logs.findIndex((l) => l.habitId === habitId && l.date === today);
+  if (i === -1) return 0;
+  const withIt = current && current.today.date === today ? current : computePlay({ ...input, today });
+  const without = computePlay({ ...input, logs: [...input.logs.slice(0, i), ...input.logs.slice(i + 1)], today });
+  return Math.max(0, withIt.xp - without.xp);
 }
 
 export function rewardForTug(input: PlayInput, habit: Habit, now: number = Date.now()): TugReward {

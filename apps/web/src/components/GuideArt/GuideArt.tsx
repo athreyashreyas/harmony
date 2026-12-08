@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { GuideArtKind } from '../../lib/guide';
 import { ensurePlayFont } from '../../lib/play/font';
+import { PW_DISPLAY_FONT, PW_GOLD, PW_GOLD_INK, PW_SUNSET, PW_XP } from '../../lib/play/palette';
 import { THEMES } from '../../lib/theme/themes';
 import MiniBloom from '../MiniBloom/MiniBloom';
 
@@ -428,10 +429,6 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
 // These depict the game's own palette, so the sunset colours are literal on
 // purpose: white type on the gradient reads on every theme, light or dark.
 
-const PW_GROUND = 'linear-gradient(135deg, #FFB347 0%, #FF5E8A 48%, #7B3FE4 100%)';
-const PW_XP = '#00A9B7';
-const PW_GOLD = '#FFD23F';
-const PW_DISPLAY = "'Anton', 'Impact', 'Arial Narrow Bold', system-ui, sans-serif";
 
 /** The poster type, fetched once the first time one of these is shown. */
 function usePlayType() {
@@ -441,17 +438,17 @@ function usePlayType() {
 function OpenWorldArt() {
   usePlayType();
   return (
-    <div className="w-full max-w-[240px] rounded-[14px] p-3 text-white shadow-lift" style={{ background: PW_GROUND }}>
+    <div className="w-full max-w-[240px] rounded-[14px] p-3 text-white shadow-lift" style={{ background: PW_SUNSET }}>
       <div className="flex items-center gap-2.5">
         <span
           className="flex h-10 w-10 flex-col items-center justify-center rounded-full bg-white/20 leading-none"
-          style={{ fontFamily: PW_DISPLAY }}
+          style={{ fontFamily: PW_DISPLAY_FONT }}
         >
           <span className="text-[8px] tracking-[0.15em] opacity-90">LV</span>
           <span className="text-lg">7</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-lg leading-none" style={{ fontFamily: PW_DISPLAY }}>
+          <span className="block text-lg leading-none" style={{ fontFamily: PW_DISPLAY_FONT }}>
             Hustler
           </span>
           <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/25">
@@ -461,7 +458,7 @@ function OpenWorldArt() {
       </div>
       <div className="mt-2.5 flex gap-1.5 text-[10px] font-semibold">
         <span className="rounded-full bg-white/20 px-2 py-0.5">Jobs 3/5</span>
-        <span className="rounded-full px-2 py-0.5 text-[#3a2400]" style={{ background: PW_GOLD }}>
+        <span className="rounded-full px-2 py-0.5 " style={{ background: PW_GOLD, color: PW_GOLD_INK }}>
           🎯 Bounty
         </span>
         <span className="rounded-full bg-white/20 px-2 py-0.5">Combo ×2</span>
@@ -476,7 +473,7 @@ function StatPopArt() {
     <div className="relative w-full max-w-[240px] pt-12">
       <motion.span
         className="absolute left-3 top-0 text-2xl leading-none"
-        style={{ fontFamily: PW_DISPLAY, color: '#D64B5A' }}
+        style={{ fontFamily: PW_DISPLAY_FONT, color: '#D64B5A' }}
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5 }}
@@ -485,7 +482,7 @@ function StatPopArt() {
       </motion.span>
       <motion.span
         className="absolute left-3 top-7 text-sm leading-none"
-        style={{ fontFamily: PW_DISPLAY, color: PW_XP }}
+        style={{ fontFamily: PW_DISPLAY_FONT, color: PW_XP }}
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, delay: 0.12 }}
@@ -518,26 +515,26 @@ function LootArt() {
         >
           🎁
         </motion.span>
-        <span className="mt-1 text-sm leading-none" style={{ fontFamily: PW_DISPLAY, color: PW_XP }}>
+        <span className="mt-1 text-sm leading-none" style={{ fontFamily: PW_DISPLAY_FONT, color: PW_XP }}>
           +25 XP
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
         <span
-          className="rounded-full px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-[#3a2400] shadow-card"
-          style={{ fontFamily: PW_DISPLAY, background: PW_GOLD }}
+          className="rounded-full px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] shadow-card"
+          style={{ fontFamily: PW_DISPLAY_FONT, background: PW_GOLD, color: PW_GOLD_INK }}
         >
           🎯 Bounty ×2
         </span>
         <span
           className="rounded-full bg-parchment-surface px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-ink-strong shadow-card"
-          style={{ fontFamily: PW_DISPLAY }}
+          style={{ fontFamily: PW_DISPLAY_FONT }}
         >
           Combo ×3
         </span>
         <span
           className="rounded-full bg-parchment-surface px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-ink-strong shadow-card"
-          style={{ fontFamily: PW_DISPLAY }}
+          style={{ fontFamily: PW_DISPLAY_FONT }}
         >
           Clean sweep +50
         </span>
@@ -613,8 +610,8 @@ function RadarArt() {
       <circle cx={cx + 52 * Math.sin(2.1)} cy={cy - 52 * Math.cos(2.1)} r="3" fill="none" stroke="#404780" strokeWidth="1.5" />
       <rect x={cx + 52 * Math.sin(3.9) - 3.5} y={cy - 52 * Math.cos(3.9) - 3.5} width="7" height="7" fill={PW_GOLD} transform={`rotate(45 ${cx + 52 * Math.sin(3.9)} ${cy - 52 * Math.cos(3.9)})`} />
       <circle cx={cx} cy={cy} r="13" fill="var(--parchment-surface)" />
-      <text x={cx} y={cy - 3} textAnchor="middle" fontFamily={PW_DISPLAY} fontSize="6" fill="var(--ink-faint)">LV</text>
-      <text x={cx} y={cy + 7} textAnchor="middle" fontFamily={PW_DISPLAY} fontSize="11" fill="var(--accent-base)">7</text>
+      <text x={cx} y={cy - 3} textAnchor="middle" fontFamily={PW_DISPLAY_FONT} fontSize="6" fill="var(--ink-faint)">LV</text>
+      <text x={cx} y={cy + 7} textAnchor="middle" fontFamily={PW_DISPLAY_FONT} fontSize="11" fill="var(--accent-base)">7</text>
     </svg>
   );
 }

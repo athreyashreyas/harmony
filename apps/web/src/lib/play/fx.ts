@@ -353,3 +353,27 @@ export function centreOf(rect: DOMRect | null | undefined): { x: number; y: numb
   if (!rect) return { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
+
+// ── Spoken rewards ────────────────────────────────────────────────────────────
+
+let live: HTMLDivElement | null = null;
+
+/** Says a reward out loud to a screen reader. Everything above is aria-hidden
+ *  theatre; this is the same news in words, through one polite live region
+ *  kept outside the effects layer. */
+export function announce(text: string): void {
+  if (typeof document === 'undefined' || !text) return;
+  if (!live || !document.body.contains(live)) {
+    live = document.createElement('div');
+    live.setAttribute('role', 'status');
+    live.setAttribute('aria-live', 'polite');
+    live.className = 'sr-only';
+    document.body.appendChild(live);
+  }
+  // Clear first so the same words twice in a row are still read.
+  live.textContent = '';
+  const el = live;
+  window.setTimeout(() => {
+    el.textContent = text;
+  }, 60);
+}

@@ -6,27 +6,36 @@
 
 import type { Area } from '@harmony/shared';
 
+// Whole words only, so "Housework" stays out of Hustle and "Breathwork" is
+// not read as eating. A trailing `\w*` lets a stem take its endings
+// ("meditat" covers meditate and meditation) without matching mid-word.
+function words(...alts: string[]): RegExp {
+  return new RegExp(`\\b(?:${alts.join('|')})\\b`);
+}
+
 // Most specific first: "strength training" should read as Heft before the
-// broader fitness words claim it as Buffness.
+// broader fitness words claim it as Buffness, and "self love" is a Glow Up
+// before "love" can claim it for Rizz.
 const STAT_WORDS: Array<[RegExp, string]> = [
-  [/\b(lift|lifting|weights?|strength|muscle|gains)\b/, 'Heft'],
-  [/(gym|fit|workout|exercis|body|run|sport|yoga|pilates|move|movement|training|cardio|walk|swim|cycl|steps)/, 'Buffness'],
-  [/(sleep|rest|recover|bedtime|nap)/, 'Recharge'],
-  [/(health|wellness|well-being|wellbeing|nutrition|diet|food|eat|water|hydrat|vitamin|meal)/, 'Vitality'],
-  [/(mind|mental|calm|meditat|peace|zen|breath|journal|therapy|anxiety|stress)/, 'Zen'],
-  [/(spirit|soul|faith|pray|gratitude|worship|god)/, 'Aura'],
-  [/(learn|read|study|book|school|skill|knowledge|brain|course|languag|class|uni|college|exam)/, 'Big Brain'],
-  [/(money|financ|wealth|saving|invest|budget|bank|debt|bills)/, 'Bag'],
-  [/(work|career|job|business|hustle|startup|focus|productiv|project|office|side)/, 'Hustle'],
-  [/(love|partner|relationship|romance|dating|marriage|couple|wife|husband|girlfriend|boyfriend|us\b)/, 'Rizz'],
-  [/(friend|social|people|connect|community|network|squad)/, 'Squad'],
-  [/(family|kids|children|parent|mum|mom|dad|sibling|brother|sister)/, 'Family Ties'],
-  [/(home|house|clean|chore|tidy|kitchen|laundry|declutter|plant|garden)/, 'Home Base'],
-  [/(creat|art|music|writ|draw|paint|design|photo|craft|instrument|guitar|piano|sing|danc|code|coding)/, 'Flair'],
-  [/(self|care|beauty|skin|style|fashion|groom|hair|glow)/, 'Glow Up'],
-  [/(fun|play|hobby|hobbies|game|adventure|travel|explore|joy|outdoors|nature)/, 'Vibes'],
-  [/(purpose|volunteer|giv|charity|service|impact|kind)/, 'Karma'],
-  [/(digital|screen|phone|detox|offline)/, 'Willpower'],
+  [words('lift\\w*', 'weights?', 'strength', 'muscles?', 'gains'), 'Heft'],
+  [words('self[- ]?(?:love|care)'), 'Glow Up'],
+  [words('gym', 'fit', 'fitness', 'work ?outs?', 'exercis\\w*', 'body', 'run\\w*', 'sports?', 'yoga', 'pilates', 'move', 'movement', 'training', 'cardio', 'walk\\w*', 'swim\\w*', 'cycl\\w*', 'bik\\w*', 'steps'), 'Buffness'],
+  [words('sleep\\w*', 'rest', 'restful', 'resting', 'recover\\w*', 'bedtime', 'naps?'), 'Recharge'],
+  [words('health\\w*', 'wellness', 'well-being', 'wellbeing', 'nutrition', 'diet', 'food', 'eat', 'eating', 'water', 'hydrat\\w*', 'vitamins?', 'meals?'), 'Vitality'],
+  [words('mind\\w*', 'mental\\w*', 'calm', 'meditat\\w*', 'peace\\w*', 'zen', 'breath\\w*', 'journal\\w*', 'therapy', 'anxiety', 'stress'), 'Zen'],
+  [words('spirit\\w*', 'soul', 'faith', 'pray\\w*', 'gratitude', 'worship', 'god'), 'Aura'],
+  [words('learn\\w*', 'read', 'reading', 'study', 'studies', 'studying', 'books?', 'school', 'skills?', 'knowledge', 'brain', 'courses?', 'languages?', 'class', 'classes', 'uni', 'university', 'college', 'exams?'), 'Big Brain'],
+  [words('money', 'financ\\w*', 'wealth', 'saving\\w*', 'invest\\w*', 'budget\\w*', 'bank\\w*', 'debt', 'bills'), 'Bag'],
+  [words('work', 'career', 'jobs?', 'business', 'hustle', 'startup', 'focus', 'productiv\\w*', 'projects?', 'office', 'side'), 'Hustle'],
+  [words('love', 'partner\\w*', 'relationships?', 'romance', 'dating', 'marriage', 'couple', 'wife', 'husband', 'girlfriend', 'boyfriend', 'us'), 'Rizz'],
+  [words('friend\\w*', 'social\\w*', 'people', 'connect\\w*', 'community', 'network\\w*', 'squad'), 'Squad'],
+  [words('family', 'families', 'kids?', 'child', 'children', 'parent\\w*', 'mum', 'mom', 'dad', 'siblings?', 'brothers?', 'sisters?'), 'Family Ties'],
+  [words('home', 'house', 'household', 'housework', 'clean\\w*', 'chores?', 'tidy\\w*', 'kitchen', 'laundry', 'declutter\\w*', 'plants?', 'garden\\w*'), 'Home Base'],
+  [words('creat\\w*', 'art', 'arts', 'artistic', 'music\\w*', 'writ\\w*', 'draw\\w*', 'paint\\w*', 'design\\w*', 'photo\\w*', 'craft\\w*', 'instruments?', 'guitar', 'piano', 'sing', 'singing', 'danc\\w*', 'code', 'coding'), 'Flair'],
+  [words('self', 'care', 'beauty', 'skin\\w*', 'style', 'fashion', 'groom\\w*', 'hair', 'glow'), 'Glow Up'],
+  [words('fun', 'play', 'playing', 'hobby', 'hobbies', 'games?', 'gaming', 'adventure\\w*', 'travel\\w*', 'explor\\w*', 'joy', 'outdoors?', 'nature'), 'Vibes'],
+  [words('purpose', 'volunteer\\w*', 'giv\\w*', 'charity', 'service', 'impact', 'kind', 'kindness'), 'Karma'],
+  [words('digital', 'screen\\w*', 'phone', 'detox', 'offline'), 'Willpower'],
 ];
 
 /** The playful stat a name suggests, or null when nothing fits. */

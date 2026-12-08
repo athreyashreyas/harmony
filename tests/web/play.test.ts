@@ -23,6 +23,7 @@ import {
   xpToNext,
 } from '../../apps/web/src/lib/play/rules';
 import { rewardForTick, rewardForTug, xpLostByUntick } from '../../apps/web/src/lib/play/reward';
+import { mergeLogs } from '../../apps/web/src/lib/play/history';
 import { statNamesFor, suggestStatName } from '../../apps/web/src/lib/play/statNames';
 import { TROPHIES, earnedTrophies, trophyInPlay } from '../../apps/web/src/lib/play/trophies';
 import { PLAY_PAIRS, THEMES, isPlayChoice } from '../../apps/web/src/lib/theme/themes';
@@ -85,6 +86,21 @@ describe('stat names', () => {
     expect(suggestStatName('Reading')).toBe('Big Brain');
     expect(suggestStatName('Money')).toBe('Bag');
     expect(suggestStatName('Zorbing')).toBeNull();
+  });
+
+  it('matches whole words, not letters buried inside other words', () => {
+    expect(suggestStatName('Creativity')).toBe('Flair');
+    expect(suggestStatName('Breathwork')).toBe('Zen');
+    expect(suggestStatName('Community')).toBe('Squad');
+    expect(suggestStatName('Housework')).toBe('Home Base');
+    expect(suggestStatName('Self-care')).toBe('Glow Up');
+    expect(suggestStatName('Self love')).toBe('Glow Up');
+    expect(suggestStatName('Meditation')).toBe('Zen');
+    expect(suggestStatName('Side hustle')).toBe('Hustle');
+    expect(suggestStatName('Us')).toBe('Rizz');
+    for (const name of ['Profit', 'Interests', 'Status', 'Housing', 'Recycling', 'Somebody']) {
+      expect(suggestStatName(name)).toBeNull();
+    }
   });
 
   it('falls back to the area name, exactly as written, when nothing fits or a name is taken', () => {
@@ -231,6 +247,78 @@ describe('computePlay', () => {
     expect(s.totals.jobs).toBe(1);
     expect(s.totals.sweeps).toBe(0); // walk was due that day too and was not done
   });
+
+  it('pays a ritual once an archived step stops holding it hostage', () => {
+    const r1 = makeHabit({ id: 'r1', areaId: 'a-body' });
+    const r2 = makeHabit({ id: 'r2', areaId: 'a-body' });
+    const r3 = makeHabit({ id: 'r3', areaId: 'a-body', archivedAt: at('2026-03-01', '12:00') });
+    const rituals = [{ id: 'rit', name: 'Morning', habitIds: ['r1', 'r2', 'r3'] }];
+    const logsOn = (date: string) =>
+      ['r1', 'r2'].map((id, i) => makeLog({ habitId: id, areaId: 'a-body', date, loggedAt: at(date, `08:0${i}`) }));
+    const run = (date: string) =>
+      computePlay({ areas: [area], habits: [r1, r2], history: [r1, r2, r3], logs: logsOn(date), rituals, today: date });
+    // Before the archive, r3 was still a step and was not done: no bonus.
+    expect(run('2026-02-25').totals.rituals).toBe(0);
+    // After it, the two remaining steps make the whole ritual.
+    expect(run('2026-03-02').totals.rituals).toBe(1);
+  });
+
+  it('judges Well Rounded on the stats that can grow, not tug-only areas', () => {
+    const vices = makeArea({ id: 'a-vice', name: 'Vices', order: 2 });
+    const tug = makeHabit({ id: 'tug', areaId: 'a-vice', polarity: 'ease', tugWeight: 1 });
+    const s = computePlay({ areas: [area, vices], habits: [walk, tug], logs: [], today: '2026-03-02' });
+    expect(s.trophyContext.statLevels).toHaveLength(1);
+    const wellRounded = TROPHIES.find((t) => t.id === 'well-rounded')!;
+    expect(trophyInPlay(wellRounded, s.trophyContext)).toBe(false);
+  });
+
+  it('keeps a comeback and its rested XP when the gap is filled in afterwards', () => {
+    const habits = ['r1', 'r2', 'r3'].map((id) => makeHabit({ id, areaId: 'a-body' }));
+    const back = [
+      makeLog({ habitId: 'r1', areaId: 'a-body', date: '2026-03-01', loggedAt: at('2026-03-01', '12:00') }),
+      ...habits.map((h, i) =>
+        makeLog({ habitId: h.id, areaId: 'a-body', date: '2026-03-05', loggedAt: at('2026-03-05', '18:00') + i * 600_000 }),
+      ),
+    ];
+    const restedCount = (logs: typeof back) => {
+      const s = computePlay({ areas: [area], habits, logs, today: '2026-03-05' });
+      return { s, rested: [...s.awards.values()].filter((a) => a.lines.some((l) => l.kind === 'rested')).length };
+    };
+    expect(restedCount(back).rested).toBe(3);
+
+    // Filling in 2026-03-03 from the Log that evening does not undo the comeback.
+    const filledLater = [
+      ...back,
+      makeLog({ habitId: 'r1', areaId: 'a-body', date: '2026-03-03', loggedAt: at('2026-03-05', '21:00') }),
+    ];
+    const later = restedCount(filledLater);
+    expect(later.rested).toBe(3);
+    expect(later.s.totals.comebacks).toBe(1);
+
+    // Filling it in before coming back means there was no real gap.
+    const filledFirst = [
+      ...back,
+      makeLog({ habitId: 'r1', areaId: 'a-body', date: '2026-03-04', loggedAt: at('2026-03-05', '09:00') }),
+    ];
+    const first = restedCount(filledFirst);
+    expect(first.rested).toBe(0);
+    expect(first.s.totals.comebacks).toBe(0);
+  });
+});
+
+describe('mergeLogs', () => {
+  const log = (id: string, date: string) => makeLog({ id, habitId: 'h', areaId: 'a', date });
+
+  it('lets the archive fill only the days before the live window, once each', () => {
+    const archive = [log('old', '2026-01-02'), log('edge', '2026-01-10'), log('dupe', '2026-01-05')];
+    const live = [log('dupe', '2026-01-05'), log('new', '2026-01-12')];
+    const merged = mergeLogs(archive, live, '2026-01-10');
+    expect(merged.map((l) => l.id).sort()).toEqual(['dupe', 'new', 'old']);
+  });
+
+  it('keeps a log deleted inside the live window deleted', () => {
+    expect(mergeLogs([log('gone', '2026-01-11')], [], '2026-01-10')).toEqual([]);
+  });
 });
 
 describe('rewardForTick', () => {
@@ -255,23 +343,42 @@ describe('rewardForTick', () => {
   });
 
   it('reports a level up when the tick crosses one', () => {
-    // Enough history to sit just under level 2.
-    const habits = Array.from({ length: 12 }, (_, i) => makeHabit({ id: `m${i}`, areaId: 'a-body' }));
-    const logs = habits.slice(0, 8).map((h, i) =>
-      makeLog({ habitId: h.id, areaId: 'a-body', date: '2026-03-01', loggedAt: at('2026-03-01', '08:00') + i * 3600_000 }),
-    );
-    const input = { areas: [area], habits, logs };
-    const r = rewardForTick(input, habits[8], at('2026-03-01', '20:00'));
-    if (r.before.level < r.after.level) expect(r.levelUp).toMatchObject({ from: r.before.level, to: r.after.level });
-    else expect(r.levelUp).toBeNull();
+    // One daily habit, so every day it is the whole board and the bounty. A
+    // day backfilled the morning after earns 10 + 10 bounty + 50 sweep = 70,
+    // with no combo or loot (those need the tick on the day). The next day's
+    // live tick earns at least the same 70, carrying 70 XP past level 2's 100.
+    const solo = makeHabit({ id: 'solo', areaId: 'a-body' });
+    const logs = [makeLog({ habitId: 'solo', areaId: 'a-body', date: '2026-03-01', loggedAt: at('2026-03-02', '07:00') })];
+    const r = rewardForTick({ areas: [area], habits: [solo], logs }, solo, at('2026-03-02', '20:00'));
+    expect(r.before.xp).toBe(70);
+    expect(r.before.level).toBe(1);
+    expect(r.after.xp).toBeGreaterThanOrEqual(140);
+    expect(r.levelUp).toEqual({ from: 1, to: 2, newRank: null });
   });
 
-  it('gives back exactly what the job earned on untick', () => {
+  it('says nothing about a level when the tick stays inside one', () => {
+    const input = { areas: [area, mind], habits: [h1, h2], logs: [] };
+    expect(rewardForTick(input, h1, now).levelUp).toBeNull();
+  });
+
+  it('takes back exactly what the tick earned on untick, its own XP alone', () => {
     const input = { areas: [area, mind], habits: [h1, h2], logs: [] };
     const r = rewardForTick(input, h1, now);
     const log = makeLog({ id: 'real', habitId: 't1', areaId: 'a-body', date: '2026-03-02', loggedAt: now });
-    const s = computePlay({ ...input, logs: [log], today: '2026-03-02' });
-    expect(xpLostByUntick(s, 't1', '2026-03-02')).toBe(r.lines.filter((l) => l.kind !== 'sweep' && l.kind !== 'ritual').reduce((a, l) => a + l.xp, 0));
+    expect(xpLostByUntick({ ...input, logs: [log] }, 't1', '2026-03-02')).toBe(r.xp);
+  });
+
+  it('takes the clean sweep back with the job that completed it', () => {
+    const logs = [
+      makeLog({ id: 'l1', habitId: 't1', areaId: 'a-body', date: '2026-03-02', loggedAt: now - 3600_000 }),
+      makeLog({ id: 'l2', habitId: 't2', areaId: 'a-mind', date: '2026-03-02', loggedAt: now }),
+    ];
+    const input = { areas: [area, mind], habits: [h1, h2], logs };
+    const state = computePlay({ ...input, today: '2026-03-02' });
+    const lost = xpLostByUntick(input, 't2', '2026-03-02', state);
+    expect(lost).toBeGreaterThanOrEqual(XP.base + XP.sweep);
+    expect(state.xp - lost).toBe(computePlay({ ...input, logs: [logs[0]], today: '2026-03-02' }).xp);
+    expect(xpLostByUntick(input, 'nope', '2026-03-02')).toBe(0);
   });
 
   it('raises heat for a tug and nothing else', () => {
@@ -337,6 +444,14 @@ describe('the shared game voice', () => {
     }
     expect(playSummaryText(['Walk'])).toContain('Walk');
     expect(playSummaryText(['a', 'b', 'c', 'd', 'e'])).toContain('5 jobs');
+  });
+
+  it('only promises the clean sweep when clearing the list would earn it', () => {
+    expect(playSummaryText(['Walk'])).toContain('sweep');
+    expect(playSummaryText(['Walk', 'Read'])).toContain('sweep');
+    expect(playSummaryText(['Walk'], false)).not.toContain('sweep');
+    expect(playSummaryText(['Walk', 'Read'], false)).not.toContain('sweep');
+    expect(playSummaryText(['Walk', 'Read'], false)).toContain('Walk, Read');
   });
 
   it('picks the same bounty for the same day every time, and never a flexible habit', () => {

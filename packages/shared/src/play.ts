@@ -72,7 +72,7 @@ const PLAY_REMINDERS = [
 
 const PLAY_BOUNTY_REMINDERS = [
   (name: string) => `Bounty's up: ${name} pays double today.`,
-  (name: string) => `${name} carries today's bounty. Double XP, double stats.`,
+  (name: string) => `${name} carries today's bounty. Double XP, plus a bonus stat point.`,
 ];
 
 export function playReminderText(name: string, seed: string, isBounty = false): string {
@@ -80,9 +80,20 @@ export function playReminderText(name: string, seed: string, isBounty = false): 
   return lines[stableHash(seed) % lines.length](name);
 }
 
-export function playSummaryText(names: string[]): string {
-  if (names.length === 1) return `One job still open: ${names[0]}. Close it out for the clean sweep.`;
-  if (names.length <= 3) return `Still on the board: ${names.join(', ')}. Clear them for the sweep bonus.`;
+/** The evening round-up. Only promise the clean sweep when clearing these
+ *  really earns it: a times-per-week habit may already have met its quota for
+ *  the week, and then it is no longer one of the day's jobs. */
+export function playSummaryText(names: string[], sweepable = true): string {
+  if (names.length === 1) {
+    return sweepable
+      ? `One job still open: ${names[0]}. Close it out for the clean sweep.`
+      : `Still open tonight: ${names[0]}. Easy XP before the day is done.`;
+  }
+  if (names.length <= 3) {
+    return sweepable
+      ? `Still on the board: ${names.join(', ')}. Clear them for the sweep bonus.`
+      : `Still on the board: ${names.join(', ')}. Every one is XP in the bank.`;
+  }
   return `${names.length} jobs still open tonight. Even one is XP in the bank.`;
 }
 

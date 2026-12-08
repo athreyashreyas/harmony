@@ -131,17 +131,14 @@ export interface PlayInput {
   today?: string;
 }
 
+/** The later of two ISO dates, either of which may be missing. */
+function laterOf(a: string | null, b: string): string {
+  return a == null || b > a ? b : a;
+}
+
 /** The local calendar day a timestamp falls on, matching how logs are dated. */
 function localDay(ms: number): string {
   return todayISO(new Date(ms));
-}
-
-/** The habit as it stood on `date`: null if it had already been archived, and
- *  otherwise un-archived, so the shared scheduler (which treats any archived
- *  habit as never due) can judge a day before the archiving. */
-function asOf(habit: Habit, date: string): Habit | null {
-  if (habit.archivedAt == null) return habit;
-  return localDay(habit.archivedAt) > date ? { ...habit, archivedAt: null } : null;
 }
 
 export function computePlay(input: PlayInput): PlayState {
@@ -178,13 +175,28 @@ export function computePlay(input: PlayInput): PlayState {
     else flexWeeks.set(wk, [log.date]);
   }
 
+  // Each habit's archive day, worked out once. With years of history the
+  // scheduler is asked about every habit on every active day, so the cheap
+  // string checks below turn most of those away before it is called at all.
+  const archiveDay = new Map<string, string>();
+  for (const h of history) if (h.archivedAt != null) archiveDay.set(h.id, localDay(h.archivedAt));
+
+  /** The habit as it stood on `date`, or null when it could not have been due:
+   *  not started, ended, archived by then, or a tug. */
+  function liveOn(raw: Habit, date: string): Habit | null {
+    if (raw.polarity === 'ease' || date < raw.startDate) return null;
+    if (raw.endDate != null && date > raw.endDate) return null;
+    if (raw.archivedAt == null) return raw;
+    return (archiveDay.get(raw.id) ?? '') > date ? { ...raw, archivedAt: null } : null;
+  }
+
   /** The jobs a day asked for. A "times a week" habit stops being a job once
    *  that week's quota was met on earlier days. */
   function jobsOn(date: string, pool: Habit[]): string[] {
     const ids: string[] = [];
     for (const raw of pool) {
-      const h = asOf(raw, date);
-      if (!h || h.polarity === 'ease' || !isHabitDueOn(h, date)) continue;
+      const h = liveOn(raw, date);
+      if (!h || !isHabitDueOn(h, date)) continue;
       const cadence = safeCadence(h.cadence);
       if (cadence.kind === 'times-per-week') {
         const earlier = (flexWeeks.get(`${h.id}|${startOfWeekISO(date)}`) ?? []).filter((d) => d < date).length;
@@ -198,7 +210,7 @@ export function computePlay(input: PlayInput): PlayState {
   function bountyOn(date: string, pool: Habit[]): string | null {
     const candidates: Habit[] = [];
     for (const raw of pool) {
-      const h = asOf(raw, date);
+      const h = liveOn(raw, date);
       if (h && canCarryBounty(h, date)) candidates.push(h);
     }
     return pickBountyId(candidates, date);
@@ -209,9 +221,19 @@ export function computePlay(input: PlayInput): PlayState {
     .filter((a) => input.habits.some((h) => h.areaId === a.id && h.polarity !== 'ease'))
     .map((a) => a.id);
 
+  // A ritual's tend steps. Which of them count is decided per day below, so a
+  // step archived later still counted back then, and an archived step no
+  // longer holds the ritual hostage (Home's ritual card skips it too).
   const rituals = (input.rituals ?? [])
-    .map((r) => r.habitIds.filter((id) => habitById.get(id) && habitById.get(id)!.polarity !== 'ease'))
-    .filter((ids) => ids.length >= 2);
+    .map((r) => r.habitIds.map((id) => habitById.get(id)).filter((h): h is Habit => h != null && h.polarity !== 'ease'))
+    .filter((steps) => steps.length >= 2);
+
+  // Every tend log in the order it was written, for judging what was known at
+  // the moment a day began (see the rested bonus below).
+  const written = [...tendByDate.values()].flat().sort((a, b) => a.loggedAt - b.loggedAt);
+  let writtenAt = 0;
+  let knownLast: string | null = null;
+  const knownLater: string[] = [];
 
   const totals: PlayTotals = {
     jobs: 0,
@@ -231,15 +253,36 @@ export function computePlay(input: PlayInput): PlayState {
   const awards = new Map<string, LogAward>();
   const statPoints = new Map<string, number>();
   let xp = 0;
-  let prevActive: string | null = null;
   let lastActiveBeforeToday: string | null = null;
+  let restedToday: boolean | null = null;
   let todayCombo: TodayBoard['combo'] = null;
   let todayLive = 0;
   let todaySwept = false;
 
   for (const [date, dayLogs] of tendByDate) {
-    const rested = prevActive != null && daysBetween(prevActive, date) >= RESTED_GAP_DAYS;
-    if (rested) totals.comebacks++;
+    // Rested is judged on what was on record when the day's first live tick
+    // landed, not on what was filled in afterwards. Otherwise backfilling one
+    // of the quiet days from the Log would take back a comeback (and its XP)
+    // already paid, and a day filled in later could claim one it never had.
+    const firstLive = dayLogs.find((l) => localDay(l.loggedAt) === date)?.loggedAt ?? null;
+    let rested = false;
+    if (firstLive != null) {
+      while (writtenAt < written.length && written[writtenAt].loggedAt < firstLive) {
+        const d = written[writtenAt++].date;
+        if (d < date) knownLast = laterOf(knownLast, d);
+        else knownLater.push(d);
+      }
+      // Anything written early for a later day counts once that day is past.
+      for (let i = knownLater.length - 1; i >= 0; i--) {
+        if (knownLater[i] < date) {
+          knownLast = laterOf(knownLast, knownLater[i]);
+          knownLater.splice(i, 1);
+        }
+      }
+      rested = knownLast != null && daysBetween(knownLast, date) >= RESTED_GAP_DAYS;
+      if (rested) totals.comebacks++;
+    }
+    if (date === today) restedToday = rested;
     const bountyId = bountyOn(date, history);
     let chain = 0;
     let lastLiveAt: number | null = null;
@@ -300,8 +343,9 @@ export function computePlay(input: PlayInput): PlayState {
       xp += XP.sweep;
       if (date === today) todaySwept = true;
     }
-    for (const ids of rituals) {
-      if (ids.every((id) => doneHabits.has(id))) {
+    for (const steps of rituals) {
+      const live = steps.filter((h) => h.archivedAt == null || (archiveDay.get(h.id) ?? '') > date);
+      if (live.length >= 2 && live.every((h) => doneHabits.has(h.id))) {
         totals.rituals++;
         xp += XP.ritual;
       }
@@ -311,15 +355,16 @@ export function computePlay(input: PlayInput): PlayState {
     totals.daysActive++;
     if (date === today && lastLiveAt != null) todayCombo = { chain, lastAt: lastLiveAt };
     if (date < today) lastActiveBeforeToday = date;
-    prevActive = date;
   }
 
   // Today's board, from the habits that are active now.
   const jobIds = jobsOn(today, input.habits);
   const todayDone = new Set((tendByDate.get(today) ?? []).map((l) => l.habitId));
   const bountyId = bountyOn(today, input.habits);
-  const restedToday =
-    lastActiveBeforeToday != null && daysBetween(lastActiveBeforeToday, today) >= RESTED_GAP_DAYS;
+  // Before today's first live tick, everything on record is what is known.
+  const restedNow =
+    restedToday ??
+    (lastActiveBeforeToday != null && daysBetween(lastActiveBeforeToday, today) >= RESTED_GAP_DAYS);
 
   // Heat: each tug in the window, weighted, fading linearly over the window.
   let heatRaw = 0;
@@ -365,7 +410,9 @@ export function computePlay(input: PlayInput): PlayState {
     rituals: totals.rituals,
     fullMapDays: totals.fullMapDays,
     level,
-    statLevels: stats.map((s) => s.level),
+    // Only areas with a habit to tend can grow; one holding only tugs would
+    // otherwise sit at level 1 and keep Well Rounded out of reach for good.
+    statLevels: stats.filter((s) => mapAreaIds.includes(s.areaId)).map((s) => s.level),
     longestLowStretch: totals.longestLowStretch,
   };
   const trophies = earnedTrophies(trophyContext);
@@ -385,7 +432,7 @@ export function computePlay(input: PlayInput): PlayState {
       doneIds: jobIds.filter((id) => todayDone.has(id)),
       bountyId,
       bountyDone: bountyId != null && todayDone.has(bountyId),
-      restedLeft: restedToday ? Math.max(0, RESTED_JOBS - todayLive) : 0,
+      restedLeft: restedNow ? Math.max(0, RESTED_JOBS - todayLive) : 0,
       swept: todaySwept,
       combo: todayCombo,
     },

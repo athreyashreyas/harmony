@@ -80,7 +80,10 @@ function Petal({
       onPointerUp={endPress}
       onPointerLeave={cancelPress}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onTap();
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault(); // Space would otherwise scroll the page
+          onTap();
+        }
       }}
       animate={{ opacity: dimmed ? 0.22 : 1 }}
       transition={{ duration: 0.25 }}
@@ -123,7 +126,7 @@ export default function Bloom({
   // Bloom reads as the centrepiece on phones and tablets alike.
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[320px]">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full" role="img" aria-label="Your bloom">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full" role="group" aria-label="Your bloom">
         <circle cx={CENTER} cy={CENTER} r={RING_1} fill="none" stroke="var(--parchment-edge)" strokeDasharray="2 4" />
         <circle cx={CENTER} cy={CENTER} r={RING_2} fill="none" stroke="var(--parchment-edge)" strokeDasharray="2 4" />
 

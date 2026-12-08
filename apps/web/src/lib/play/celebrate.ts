@@ -2,15 +2,15 @@
 // card, the sound, the particles, and the big moments queued behind them. The
 // numbers all come from reward.ts; this file only decides how they land.
 
-import { burst, floatLines, haptic, ring, siren, whisper, type FloatLine } from './fx';
+import { announce, burst, floatLines, haptic, ring, siren, whisper, type FloatLine } from './fx';
 import { heatLine, levelUpLine, sweepLine, turfLine } from './copy';
 import { useMoments, type Moment } from './moments';
+import { GOLD_SPRAY, PW_XP } from './palette';
 import type { TickReward, TugReward } from './reward';
 import { HEAT_MAX } from './rules';
 import { sfx } from './sound';
 
-const GOLD = ['#ffd23f', '#ffb703', '#fff4c2'];
-const XP_COLOR = 'var(--play-xp, #00a9b7)';
+const XP_COLOR = `var(--play-xp, ${PW_XP})`;
 const GOLD_COLOR = 'var(--play-gold, #f5a300)';
 
 interface Options {
@@ -39,7 +39,7 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
 
   if (opts.sound) sfx.job(r.chain);
   haptic(r.chain >= 3 ? [12, 30, 12] : 12);
-  burst(at.x, at.y + 10, [r.color, ...GOLD], { count: 14 + Math.min(r.chain, 5) * 6, power: 6, sparks: 6 });
+  burst(at.x, at.y + 10, [r.color, ...GOLD_SPRAY], { count: 14 + Math.min(r.chain, 5) * 6, power: 6, sparks: 6 });
   ring(at.x, at.y + 10, r.color, 70 + Math.min(r.chain, 5) * 18, 6, 600);
 
   // The big moments, in the order they read best: the small stat banner, the
@@ -64,6 +64,20 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
   const moments = useMoments.getState();
   moments.push(queue);
   moments.toast(r.trophies);
+  announce(spokenTick(r));
+}
+
+/** The tick's news as one sentence for a screen reader. */
+function spokenTick(r: TickReward): string {
+  const parts = [`${r.stat.name} up ${r.stat.gain}, ${r.xp} XP.`];
+  if (r.bounty) parts.push('Bounty claimed.');
+  if (r.chain >= 2) parts.push(`Combo of ${r.chain}.`);
+  if (r.loot) parts.push(`Loot, ${r.loot} XP.`);
+  if (r.sweep) parts.push('Day cleared.');
+  if (r.stat.levelUp) parts.push(`${r.stat.name} is level ${r.stat.level}.`);
+  if (r.levelUp) parts.push(`Level ${r.levelUp.to}${r.levelUp.newRank ? `, new rank ${r.levelUp.newRank.name}` : ''}.`);
+  for (const t of r.trophies) parts.push(`Trophy: ${t.name}.`);
+  return parts.join(' ');
 }
 
 export function celebrateTug(r: TugReward, rect: DOMRect | null, opts: Options): void {
@@ -76,14 +90,19 @@ export function celebrateTug(r: TugReward, rect: DOMRect | null, opts: Options):
   siren();
   if (opts.sound) sfx.heat();
   haptic([30, 40, 30]);
+  announce(`Heat ${stars} of ${HEAT_MAX}. It cools off by itself.`);
 }
 
 export function celebrateUndo(xpLost: number, rect: DOMRect | null, opts: Options): void {
-  if (xpLost > 0) floatLines(anchor(rect), [{ text: `−${xpLost} XP`, color: 'var(--ink-faint)', size: 'mid', quiet: true }]);
+  if (xpLost > 0) {
+    floatLines(anchor(rect), [{ text: `−${xpLost} XP`, color: 'var(--ink-faint)', size: 'mid', quiet: true }]);
+    announce(`Undone, ${xpLost} XP back off.`);
+  }
   if (opts.sound) sfx.undo();
 }
 
 /** The calm themes' Little wins: one soft line, no sound, no particles. */
 export function littleWin(areaName: string, color: string, rect: DOMRect | null): void {
   whisper(anchor(rect), `+1 ${areaName}`, color);
+  announce(`Plus one ${areaName}.`);
 }

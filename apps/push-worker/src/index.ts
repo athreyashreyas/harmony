@@ -1,5 +1,13 @@
 import type { NudgeHistory, UserProfile } from '@harmony/shared';
-import { bountyForDay, isHabitDueOn, isPlayTheme, playDriftText, playReminderText, playSummaryText } from '@harmony/shared';
+import {
+  bountyForDay,
+  isHabitDueOn,
+  isPlayTheme,
+  playDriftText,
+  playReminderText,
+  playSummaryText,
+  safeCadence,
+} from '@harmony/shared';
 import { compose } from './templates';
 import { detectDrift } from './drift';
 import { isDriftTemplate } from './templates';
@@ -197,7 +205,12 @@ async function sendDailySummary(env: Env, user: UserProfile, now: Date, bundle: 
 
   const payload: PushPayload = {
     title: 'Harmony',
-    body: isPlayTheme(bundle.theme) ? playSummaryText(unlogged.map((h) => h.name)) : summaryText(unlogged),
+    body: isPlayTheme(bundle.theme)
+      ? playSummaryText(
+          unlogged.map((h) => h.name),
+          unlogged.every((h) => safeCadence(h.cadence).kind !== 'times-per-week'),
+        )
+      : summaryText(unlogged),
     url: NOTIFICATION_URL,
   };
   const delivered = await sendToAllSubscriptions(env, bundle, payload);

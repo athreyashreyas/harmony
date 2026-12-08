@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { coinFountain, confettiStorm, flash, haptic, shake, starBurst, burst } from '../../lib/play/fx';
 import { useMoments, type QueuedMoment, type TrophyToast } from '../../lib/play/moments';
+import { GOLD_SPRAY, PW_GOLD, SUNSET_SPRAY } from '../../lib/play/palette';
 import { sfx } from '../../lib/play/sound';
 import { usePlay } from '../../lib/play/usePlay';
 
@@ -12,8 +13,6 @@ import { usePlay } from '../../lib/play/usePlay';
 // it, and a tap on them moves straight on. The level up holds longest so the
 // reason someone gave for that area has time to be read.
 
-const SUNSET = ['#ff8a3d', '#f23d6d', '#7b2ff7', '#ffd23f', '#2de2e6', '#ffffff'];
-const GOLD = ['#ffd23f', '#ffb703', '#fff4c2', '#ff8a3d'];
 
 const HOLD_MS: Record<QueuedMoment['kind'], number> = {
   statup: 1700,
@@ -48,6 +47,20 @@ export default function MomentStage() {
     const t = window.setTimeout(advance, HOLD_MS[head.kind]);
     return () => window.clearTimeout(t);
   }, [head, advance, sound]);
+
+  // A blocking moment moves on from the keyboard too, not only a tap.
+  const blocking = head != null && BLOCKING[head.kind];
+  useEffect(() => {
+    if (!blocking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        advance();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [blocking, advance]);
 
   // Leaving the screen mid-moment should not replay the queue on return.
   useEffect(() => () => useMoments.getState().clear(), []);
@@ -89,28 +102,28 @@ function playEffects(m: QueuedMoment, sound: boolean): void {
     case 'loot':
       window.setTimeout(() => {
         if (sound) sfx.loot();
-        burst(cx, cy, GOLD, { count: 46, power: 10, shape: 'coin', sparks: 14 });
+        burst(cx, cy, GOLD_SPRAY, { count: 46, power: 10, shape: 'coin', sparks: 14 });
         haptic([20, 30, 40]);
       }, 520);
       break;
     case 'turf':
       if (sound) sfx.statUp();
-      burst(cx, cy, [m.color, '#ffffff', ...GOLD], { count: 60, power: 11, sparks: 16 });
+      burst(cx, cy, [m.color, '#ffffff', ...GOLD_SPRAY], { count: 60, power: 11, sparks: 16 });
       haptic([20, 40, 20]);
       break;
     case 'sweep':
       if (sound) sfx.sweep();
-      flash('#ffd23f', 500);
-      confettiStorm(SUNSET, 180);
-      coinFountain(GOLD, 56);
+      flash(PW_GOLD, 500);
+      confettiStorm(SUNSET_SPRAY, 180);
+      coinFountain(GOLD_SPRAY, 56);
       haptic([40, 40, 80]);
       break;
     case 'levelup':
       if (sound) sfx.levelUp();
       flash('#ffffff', 700);
       shake(1);
-      starBurst(cx, cy, [...GOLD, '#ffffff'], 90);
-      window.setTimeout(() => confettiStorm(SUNSET, 200, 1100), 250);
+      starBurst(cx, cy, [...GOLD_SPRAY, '#ffffff'], 90);
+      window.setTimeout(() => confettiStorm(SUNSET_SPRAY, 200, 1100), 250);
       haptic([60, 40, 60, 40, 160]);
       break;
   }

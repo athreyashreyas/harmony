@@ -4,6 +4,7 @@ import type { Area, Habit } from '@harmony/shared';
 import { hexToRgba } from '../../lib/color';
 import { softSpring } from '../../lib/motion';
 import type { PlayState } from '../../lib/play/engine';
+import { PW_GOLD, PW_GOLD_INK } from '../../lib/play/palette';
 import { describeDonutSegment, petalCenter } from '../Bloom/geometry';
 
 // The Bloom, redrawn as a radar for Open World. It is the same reading of the
@@ -74,7 +75,10 @@ function District({
         if (held.current) onRelease();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onTap();
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault(); // Space would otherwise scroll the page
+          onTap();
+        }
       }}
     >
       <path d={track} fill={hexToRgba(area.color, 0.14)} stroke={hexToRgba(area.color, 0.35)} strokeWidth="0.6" />
@@ -133,7 +137,7 @@ export default function Radar({
 
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[320px]" data-tour="radar">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full overflow-visible" role="img" aria-label="Your map">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full overflow-visible" role="group" aria-label="Your map">
         <defs>
           <linearGradient id="pw-sweep-grad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0" stopColor="var(--accent-base)" stopOpacity="0" />
@@ -184,8 +188,8 @@ export default function Radar({
                 height="9"
                 rx="1.5"
                 transform={`rotate(45 ${b.x} ${b.y})`}
-                fill="#ffd23f"
-                stroke="#3a2400"
+                fill={PW_GOLD}
+                stroke={PW_GOLD_INK}
                 strokeWidth="1"
                 className="pw-blip"
               />

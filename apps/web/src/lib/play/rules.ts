@@ -60,6 +60,10 @@ export const HEIST_SHARE = 0.6;
 export const HEIST_MIN = 3;
 export const HEIST_STAGES = 4;
 
+/** A bounty claimed on a job left at least this many days is a cold case
+ *  closed, which the Cold Case trophy counts. */
+export const COLD_CASE_DAYS = 7;
+
 /** Heat reads tugs over this many days, each fading linearly to nothing. */
 export const HEAT_WINDOW_DAYS = 7;
 export const HEAT_MAX = 5;

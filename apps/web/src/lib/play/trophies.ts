@@ -24,7 +24,22 @@ export type TrophyId =
   | 'full-map'
   | 'double-digits'
   | 'heist-1'
-  | 'heist-4';
+  | 'heist-4'
+  | 'cold-case'
+  | 'bounty-30'
+  | 'chain-8'
+  | 'sweeps-30'
+  | 'loot-50'
+  | 'heist-12'
+  | 'events-10'
+  | 'full-map-7'
+  | 'rituals-10'
+  | 'laying-low-30'
+  | 'well-rounded-5'
+  | 'level-25'
+  | 'thousand'
+  | 'early-50'
+  | 'late-50';
 
 /** Everything the trophies are judged on, gathered by the engine in one pass. */
 export interface TrophyContext {
@@ -32,6 +47,10 @@ export interface TrophyContext {
   sweeps: number;
   bestCombo: number;
   bounties: number;
+  /** Bounties claimed on a job left a week or more. */
+  coldCases: number;
+  /** Jobs that caught a city event. */
+  events: number;
   loot: number;
   early: number;
   late: number;
@@ -63,6 +82,12 @@ const count = (pick: (c: TrophyContext) => number, goal: number) => (c: TrophyCo
   goal,
 });
 
+/** Every stat to `level`, counted stat by stat. Needs two or more to balance. */
+const rounded = (level: number) => (c: TrophyContext) => ({
+  current: c.statLevels.length < 2 ? 0 : c.statLevels.filter((l) => l >= level).length,
+  goal: Math.max(2, c.statLevels.length),
+});
+
 export const TROPHIES: Trophy[] = [
   { id: 'first-job', name: 'First Job', title: 'Rookie', how: 'Tend your very first habit.', icon: '🏁', progress: count((c) => c.jobs, 1) },
   { id: 'clean-sweep', name: 'Clean Sweep', title: 'Neat Freak', how: 'Clear every job on the board in one day.', icon: '🧹', progress: count((c) => c.sweeps, 1) },
@@ -71,7 +96,9 @@ export const TROPHIES: Trophy[] = [
   { id: 'loot-1', name: 'Lucky Find', title: 'Lucky', how: 'Find your first loot drop.', icon: '🎁', progress: count((c) => c.loot, 1) },
   { id: 'comeback', name: 'Comeback Kid', title: 'Comeback Kid', how: 'Come back after a few days away. It pays.', icon: '🔁', progress: count((c) => c.comebacks, 1) },
   { id: 'full-crew', name: 'Full Crew', title: 'Ritualist', how: 'Finish every step of a ritual in one day.', icon: '🤝', progress: count((c) => c.rituals, 1) },
+  { id: 'cold-case', name: 'Cold Case', title: 'Detective', how: 'Claim a bounty on a job you had left for a week or more.', icon: '🕵️', progress: count((c) => c.coldCases, 1) },
   { id: 'heist-1', name: 'Mastermind', title: 'Mastermind', how: 'Pull off a weekly heist, every stage.', icon: '🕶️', progress: count((c) => c.heists, 1) },
+  { id: 'events-10', name: 'Out and About', title: 'Regular', how: 'Catch ten city events: rush hour, the night shift, Payday.', icon: '🏙️', progress: count((c) => c.events, 10) },
   { id: 'early-bird', name: 'Early Bird', title: 'Early Riser', how: 'Tend ten habits before 8 in the morning.', icon: '🌅', progress: count((c) => c.early, 10) },
   { id: 'night-owl', name: 'Night Owl', title: 'Night Owl', how: 'Tend ten habits after 10 at night.', icon: '🦉', progress: count((c) => c.late, 10) },
   { id: 'chain-5', name: 'Combo Fiend', title: 'Combo Fiend', how: 'Land a five job combo.', icon: '⚡', progress: count((c) => c.bestCombo, 5) },
@@ -88,27 +115,38 @@ export const TROPHIES: Trophy[] = [
     icon: '😎',
     progress: count((c) => c.longestLowStretch ?? 0, 7),
   },
-  {
-    id: 'well-rounded',
-    name: 'Well Rounded',
-    title: 'All-Rounder',
-    how: 'Get every stat to level 3 (two or more areas).',
-    icon: '⚖️',
-    progress: (c) => ({
-      current: c.statLevels.length < 2 ? 0 : c.statLevels.filter((l) => l >= 3).length,
-      goal: Math.max(2, c.statLevels.length),
-    }),
-  },
+  { id: 'well-rounded', name: 'Well Rounded', title: 'All-Rounder', how: 'Get every stat to level 3 (two or more areas).', icon: '⚖️', progress: rounded(3) },
+  { id: 'rituals-10', name: 'Creature of Habit', title: 'Creature of Habit', how: 'Finish a whole ritual on ten days.', icon: '🕯️', progress: count((c) => c.rituals, 10) },
   { id: 'double-digits', name: 'Double Digits', title: 'Veteran', how: 'Reach level 10.', icon: '🔟', progress: count((c) => c.level, 10) },
+  { id: 'chain-8', name: 'Chain Lightning', title: 'Live Wire', how: 'Land an eight job combo.', icon: '🌩️', progress: count((c) => c.bestCombo, 8) },
+  { id: 'full-map-7', name: 'Cartographer', title: 'Cartographer', how: 'Tend every area in one day, on seven days.', icon: '🧭', progress: count((c) => c.fullMapDays, 7) },
   { id: 'century', name: 'Century', title: 'Centurion', how: 'Tend 100 habits.', icon: '💯', progress: count((c) => c.jobs, 100) },
+  { id: 'bounty-30', name: 'Most Wanted', title: 'Most Wanted', how: 'Claim thirty bounties.', icon: '📜', progress: count((c) => c.bounties, 30) },
+  { id: 'sweeps-30', name: 'Spotless', title: 'Spotless', how: 'Clear the whole board on thirty days.', icon: '🫧', progress: count((c) => c.sweeps, 30) },
+  { id: 'early-50', name: 'Sunrise Club', title: 'Dawn Patrol', how: 'Tend fifty habits before 8 in the morning.', icon: '☀️', progress: count((c) => c.early, 50) },
+  { id: 'late-50', name: 'After Hours', title: 'Moonlighter', how: 'Tend fifty habits after 10 at night.', icon: '🌙', progress: count((c) => c.late, 50) },
+  {
+    id: 'laying-low-30',
+    name: 'Ghost',
+    title: 'Ghost',
+    how: 'Go thirty days without a tug.',
+    icon: '👻',
+    progress: count((c) => c.longestLowStretch ?? 0, 30),
+  },
+  { id: 'loot-50', name: 'Treasure Hunter', title: 'Treasure Hunter', how: 'Find fifty loot drops.', icon: '💎', progress: count((c) => c.loot, 50) },
+  { id: 'heist-12', name: 'Untouchable', title: 'Untouchable', how: 'Pull off twelve weekly heists.', icon: '🎩', progress: count((c) => c.heists, 12) },
+  { id: 'well-rounded-5', name: 'Renaissance', title: 'Polymath', how: 'Get every stat to level 5 (two or more areas).', icon: '🎨', progress: rounded(5) },
+  { id: 'level-25', name: 'Big Time', title: 'Big Timer', how: 'Reach level 25.', icon: '🌟', progress: count((c) => c.level, 25) },
   { id: 'five-hundred', name: 'Five Hundred Club', title: 'Unstoppable', how: 'Tend 500 habits.', icon: '🏆', progress: count((c) => c.jobs, 500) },
+  { id: 'thousand', name: 'Four Figures', title: 'Legendary', how: 'Tend 1,000 habits.', icon: '👑', progress: count((c) => c.jobs, 1000) },
 ];
 
-/** Whether a trophy can be won with this setup at all. Laying Low needs tugs to
- *  lay low from; Well Rounded needs at least two stats to balance. */
+/** Whether a trophy can be won with this setup at all. Laying Low and Ghost
+ *  need tugs to lay low from; Well Rounded and Renaissance need at least two
+ *  stats to balance. */
 export function trophyInPlay(t: Trophy, c: TrophyContext): boolean {
-  if (t.id === 'laying-low') return c.longestLowStretch != null;
-  if (t.id === 'well-rounded') return c.statLevels.length >= 2;
+  if (t.id === 'laying-low' || t.id === 'laying-low-30') return c.longestLowStretch != null;
+  if (t.id === 'well-rounded' || t.id === 'well-rounded-5') return c.statLevels.length >= 2;
   return true;
 }
 

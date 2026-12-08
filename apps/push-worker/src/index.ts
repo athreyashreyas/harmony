@@ -1,5 +1,6 @@
 import type { NudgeHistory, UserProfile } from '@harmony/shared';
 import {
+  BOUNTY_LOOKBACK_DAYS,
   bountyForDay,
   isHabitDueOn,
   isPlayTheme,
@@ -16,6 +17,7 @@ import {
   deleteSubscriptionForUser,
   deleteUserCompletely,
   getActiveUsers,
+  getDoneMarks,
   getUserBundle,
   pruneDeletedLogs,
   recordNudge,
@@ -153,8 +155,16 @@ async function sendHabitReminders(env: Env, user: UserProfile, now: Date, bundle
 
   // In Open World the same reminder speaks the game's language, and the day's
   // bounty (picked the same way the app picks it) says so.
+  // Telling which job has been left longest needs the last few months of
+  // ticks, fetched only when there is a reminder to send.
   const play = isPlayTheme(bundle.theme);
-  const bountyId = play ? bountyForDay(bundle.habits, today, (h) => localDateISO(new Date(h.createdAt), tz)) : null;
+  // Tugs are left out, as the app leaves them out of the day's ticks.
+  const tugIds = new Set(bundle.habits.filter((h) => h.polarity === 'ease').map((h) => h.id));
+  const marks =
+    play && due.length > 0
+      ? (await getDoneMarks(env, user.id, BOUNTY_LOOKBACK_DAYS + 2)).filter((m) => !tugIds.has(m.habitId))
+      : undefined;
+  const bountyId = play ? bountyForDay(bundle.habits, today, (h) => localDateISO(new Date(h.createdAt), tz), marks) : null;
 
   // Send them together, so one habit's send can't delay another's.
   await Promise.allSettled(

@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  OVERDUE_BOUNTY_FROM,
   PLAY_THEME_IDS,
   bountyForDay,
+  bountyOverdue,
+  pickBountyId,
   isPlayTheme,
   playDriftText,
   playReminderText,
@@ -436,8 +439,8 @@ describe('loot', () => {
 
 describe('trophies', () => {
   const empty = {
-    jobs: 0, sweeps: 0, bestCombo: 0, bounties: 0, loot: 0, early: 0, late: 0, comebacks: 0,
-    rituals: 0, fullMapDays: 0, level: 1, statLevels: [1, 1], longestLowStretch: null,
+    jobs: 0, sweeps: 0, bestCombo: 0, bounties: 0, coldCases: 0, events: 0, loot: 0, early: 0, late: 0,
+    comebacks: 0, rituals: 0, fullMapDays: 0, heists: 0, level: 1, statLevels: [1, 1], longestLowStretch: null,
   };
 
   it('has unique ids', () => {
@@ -802,5 +805,96 @@ describe('the phone', () => {
     const coach = (s: typeof before) => phoneTexts({ state: s, areas: [reading], bountyName: null }).find((t) => t.contact.id === 'coach')!;
     expect(coach(before).id).not.toBe(coach(after).id);
     expect(coach(after).id).toBe(`coach:${day}:swept`);
+  });
+});
+
+describe('the bounty goes to the job left longest', () => {
+  // A Wednesday, after the rule starts.
+  const day = '2027-01-13';
+  const madeOn = (h: { createdAt: number }) => todayISO(new Date(h.createdAt));
+  const back = (n: number) => {
+    const d = new Date(`${day}T00:00:00`);
+    d.setDate(d.getDate() - n);
+    return todayISO(d);
+  };
+  // Made the day before the fortnight of history below begins.
+  const habits = ['ov1', 'ov2', 'ov3', 'ov4'].map((id) =>
+    makeHabit({ id, areaId: 'a-body', createdAt: at(back(15), '08:00'), startDate: back(15) }),
+  );
+  const tick = (habitId: string, date: string, hhmm = '09:00', on = date) =>
+    makeLog({ habitId, areaId: 'a-body', date, loggedAt: at(on, hhmm) });
+  // Everything done every day for the last fortnight, except `left`, last
+  // done `ago` days back.
+  const history = (left: string, ago: number) => {
+    const logs = [];
+    for (let n = 1; n <= 14; n++) {
+      for (const h of habits) if (h.id !== left || n >= ago) logs.push(tick(h.id, back(n)));
+    }
+    return logs;
+  };
+  const marks = (logs: ReturnType<typeof tick>[]) => logs.map((l) => ({ habitId: l.habitId, date: l.date, loggedAt: l.loggedAt }));
+
+  it('starts tomorrow, so no bounty already paid moves', () => {
+    expect(OVERDUE_BOUNTY_FROM > '2026-12-08').toBe(true);
+    const before = '2026-12-08';
+    const olds = ['cu1', 'cu2', 'cu3', 'cu4'].map((id) => makeHabit({ id, areaId: 'a-body' }));
+    for (const left of olds) {
+      const logs = olds.filter((h) => h !== left).map((h) => tick(h.id, '2026-12-07'));
+      expect(computePlay({ areas: [area], habits: olds, logs, today: before }).today.bountyId).toBe(pickBountyId(olds, before));
+    }
+  });
+
+  it('picks the job with the most missed days, whatever the hash says', () => {
+    for (const h of habits) {
+      const s = computePlay({ areas: [area], habits, logs: history(h.id, 5), today: day });
+      expect(s.today.bountyId).toBe(h.id);
+    }
+  });
+
+  it('moves around as before when everything is on time', () => {
+    const s = computePlay({ areas: [area], habits, logs: history('none', 0), today: day });
+    expect(s.today.bountyId).toBe(pickBountyId(habits, day));
+  });
+
+  it('measures by how often a job is due, not the calendar', () => {
+    const weekdays = makeHabit({ id: 'wd', cadence: { kind: 'weekdays' } });
+    const monday = '2027-01-11';
+    expect(bountyOverdue(weekdays, monday, '2027-01-08', '2026-01-01').missed).toBe(0);
+    expect(bountyOverdue(makeHabit({ id: 'dl' }), monday, '2027-01-08', '2026-01-01').missed).toBe(2);
+    // A fresh habit was not missed on the day it was made.
+    expect(bountyOverdue(makeHabit({ id: 'nw' }), day, null, back(1)).missed).toBe(0);
+  });
+
+  it('agrees with a full history when it only sees the lookback window', () => {
+    const h = makeHabit({ id: 'old' });
+    const long = bountyOverdue(h, day, back(120), '2026-01-01');
+    expect(bountyOverdue(h, day, null, '2026-01-01')).toEqual(long);
+    expect(long.missed).toBe(90);
+  });
+
+  it('holds a bounty steady when an earlier day is filled in after the first tick', () => {
+    const logs = [...history('ov3', 6), tick('ov1', day, '09:00')];
+    expect(computePlay({ areas: [area], habits, logs, today: day }).today.bountyId).toBe('ov3');
+    // ov3 filled in for yesterday, written after today's first tick.
+    const filled = [...logs, tick('ov3', back(1), '10:00', day)];
+    const s = computePlay({ areas: [area], habits, logs: filled, today: day });
+    expect(s.today.bountyId).toBe('ov3');
+    // The worker, given the same ticks, lands on the same job.
+    expect(bountyForDay(habits, day, madeOn, marks(filled))).toBe('ov3');
+    // With no tick yet today, the filled-in day counts straight away.
+    const early = [...history('ov3', 6), tick('ov3', back(1), '08:00', day)];
+    expect(computePlay({ areas: [area], habits, logs: early, today: day }).today.bountyId).not.toBe('ov3');
+    expect(bountyForDay(habits, day, madeOn, marks(early))).toBe(
+      computePlay({ areas: [area], habits, logs: early, today: day }).today.bountyId,
+    );
+  });
+
+  it('counts a bounty on a job left a week or more as a cold case', () => {
+    const left = [...history('ov2', 9), tick('ov2', day, '09:00')];
+    const s = computePlay({ areas: [area], habits, logs: left, today: day });
+    expect(s.totals.coldCases).toBe(1);
+    expect(s.trophies).toContain('cold-case');
+    const recent = [...history('ov2', 3), tick('ov2', day, '09:00')];
+    expect(computePlay({ areas: [area], habits, logs: recent, today: day }).totals.coldCases).toBe(0);
   });
 });

@@ -21,6 +21,21 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-08',
+    major: true,
+    title: 'Open World: bounties on what you have been putting off',
+    notes: [
+      'The daily bounty now goes to the habit you have let slide longest, counted in the days it was due and not done. Leave something a while and it starts paying double, until you get back to it. When everything is on time, the bounty moves around as before.',
+      'Fifteen new trophies, thirty six in all. Close a Cold Case by claiming a bounty on something you had left for a week. Become Most Wanted, go a month as a Ghost without a tug, map every area as a Cartographer, and keep going all the way to Four Figures.',
+      'Bounty reminders now name the same habit the app does, every time.',
+    ],
+    howTo: [
+      'In Open World, look for the gold ring on Home: that is the bounty.',
+      'Tap the player card, then Trophies, to see every one and how close you are.',
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-08',
     major: true,

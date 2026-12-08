@@ -15,11 +15,23 @@
 // progress, but not a combo for having tapped five old days quickly.
 
 import type { Area, Habit, Log, Ritual } from '@harmony/shared';
-import { canCarryBounty, daysBetween, isHabitDueOn, pickBountyId, safeCadence, stableHash, todayISO } from '@harmony/shared';
+import {
+  BOUNTY_LOOKBACK_DAYS,
+  bountyOverdue,
+  canCarryBounty,
+  daysBetween,
+  isHabitDueOn,
+  pickBountyId,
+  safeCadence,
+  stableHash,
+  todayISO,
+  type Overdue,
+} from '@harmony/shared';
 import { addDaysISO, startOfWeekISO } from '../time/dates';
 import { catchesTimedEvent, cityEventOn, lootChanceOn, type CityEvent, type CityEventKind } from './events';
 import { heistFor as heistPlanFor, heistName, heistPayAt, heistStage, type Heist } from './heist';
 import {
+  COLD_CASE_DAYS,
   COMBO_WINDOW_MS,
   HEAT_MAX,
   HEAT_WINDOW_DAYS,
@@ -76,6 +88,8 @@ export interface StatLine {
 export interface PlayTotals {
   jobs: number;
   bounties: number;
+  /** Bounties claimed on a job left a week or more. */
+  coldCases: number;
   loot: number;
   lootXp: number;
   sweeps: number;
@@ -175,6 +189,8 @@ export function computePlay(input: PlayInput): PlayState {
   const seen = new Set<string>();
   const tendByDate = new Map<string, Log[]>();
   const tugLogs: Log[] = [];
+  // Each habit's tend logs in date order, for how long a job has been left.
+  const ticksByHabit = new Map<string, Log[]>();
   // For flexible habits: which days of each week already had a log.
   const flexWeeks = new Map<string, string[]>();
   for (const log of sorted) {
@@ -189,6 +205,9 @@ export function computePlay(input: PlayInput): PlayState {
     const day = tendByDate.get(log.date);
     if (day) day.push(log);
     else tendByDate.set(log.date, [log]);
+    const ticks = ticksByHabit.get(log.habitId);
+    if (ticks) ticks.push(log);
+    else ticksByHabit.set(log.habitId, [log]);
     const wk = `${log.habitId}|${startOfWeekISO(log.date)}`;
     const list = flexWeeks.get(wk);
     if (list) list.push(log.date);
@@ -230,13 +249,34 @@ export function computePlay(input: PlayInput): PlayState {
     return ids;
   }
 
-  /** The day's bounty. Habits made before the day are drawn from, so a habit
-   *  added later in the day can never take a bounty that was already paid.
-   *  Only on a day when every habit is new (someone's first day) are the new
-   *  ones drawn from, and then only those made by the day's first tick, which
-   *  fixes the draw before anything can be claimed. `firstAt` is null while
-   *  the day has no tick yet. */
-  function bountyOn(date: string, pool: Habit[], firstAt: number | null): string | null {
+  /** The last day a habit was done before `date`, as known when the day's
+   *  first tick was written (`firstAt`, null before any), so filling in an
+   *  earlier day afterwards never moves a bounty already claimed. Ticks older
+   *  than the lookback count as never, which bountyOverdue treats the same. */
+  function lastDoneOn(habitId: string, date: string, firstAt: number | null): string | null {
+    const ticks = ticksByHabit.get(habitId);
+    if (!ticks) return null;
+    let lo = 0;
+    let hi = ticks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ticks[mid].date < date) lo = mid + 1;
+      else hi = mid;
+    }
+    const floor = addDaysISO(date, -BOUNTY_LOOKBACK_DAYS - 1);
+    for (let i = lo - 1; i >= 0 && ticks[i].date >= floor; i--) {
+      if (firstAt == null || ticks[i].loggedAt < firstAt) return ticks[i].date;
+    }
+    return null;
+  }
+
+  /** The day's bounty, and how long it had been left. Habits made before the
+   *  day are drawn from, so a habit added later in the day can never take a
+   *  bounty that was already paid. Only on a day when every habit is new
+   *  (someone's first day) are the new ones drawn from, and then only those
+   *  made by the day's first tick, which fixes the draw before anything can be
+   *  claimed. `firstAt` is null while the day has no tick yet. */
+  function bountyOn(date: string, pool: Habit[], firstAt: number | null): { id: string | null; overdue: Overdue | null } {
     const settled: Habit[] = [];
     const fresh: Habit[] = [];
     for (const raw of pool) {
@@ -245,7 +285,14 @@ export function computePlay(input: PlayInput): PlayState {
       if ((madeDay.get(h.id) ?? '') < date) settled.push(h);
       else if (firstAt == null || h.createdAt <= firstAt) fresh.push(h);
     }
-    return pickBountyId(settled.length > 0 ? settled : fresh, date);
+    const weighed = new Map<string, Overdue>();
+    const overdue = (h: Habit) => {
+      const o = bountyOverdue(h, date, lastDoneOn(h.id, date, firstAt), madeDay.get(h.id) ?? h.startDate);
+      weighed.set(h.id, o);
+      return o;
+    };
+    const id = pickBountyId(settled.length > 0 ? settled : fresh, date, overdue);
+    return { id, overdue: id ? (weighed.get(id) ?? null) : null };
   }
 
   // Each week's heist plan, worked out once per week that has a log. The plan
@@ -299,6 +346,7 @@ export function computePlay(input: PlayInput): PlayState {
   const totals: PlayTotals = {
     jobs: 0,
     bounties: 0,
+    coldCases: 0,
     loot: 0,
     lootXp: 0,
     sweeps: 0,
@@ -346,7 +394,8 @@ export function computePlay(input: PlayInput): PlayState {
       if (rested) totals.comebacks++;
     }
     if (date === today) restedToday = rested;
-    const bountyId = bountyOn(date, history, dayLogs[0]?.loggedAt ?? null);
+    const bounty = bountyOn(date, history, dayLogs[0]?.loggedAt ?? null);
+    const bountyId = bounty.id;
     const event = cityEventOn(date, seed);
     const lootChance = lootChanceOn(event.kind, LOOT_CHANCE);
     const week = startOfWeekISO(date);
@@ -370,6 +419,8 @@ export function computePlay(input: PlayInput): PlayState {
         lines.push({ kind: 'bounty', xp: XP.bounty });
         statGain += 1;
         totals.bounties++;
+        const left = bounty.overdue;
+        if (left && left.missed > 0 && left.days >= COLD_CASE_DAYS) totals.coldCases++;
       }
 
       if (live) {
@@ -452,7 +503,7 @@ export function computePlay(input: PlayInput): PlayState {
   const jobIds = jobsOn(today, input.habits);
   const todayLogs = tendByDate.get(today) ?? [];
   const todayDone = new Set(todayLogs.map((l) => l.habitId));
-  const bountyId = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null);
+  const bountyId = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null).id;
   // Before today's first live tick, everything on record is what is known.
   const restedNow =
     restedToday ??
@@ -495,6 +546,8 @@ export function computePlay(input: PlayInput): PlayState {
     sweeps: totals.sweeps,
     bestCombo: totals.bestCombo,
     bounties: totals.bounties,
+    coldCases: totals.coldCases,
+    events: totals.events,
     loot: totals.loot,
     early: totals.early,
     late: totals.late,

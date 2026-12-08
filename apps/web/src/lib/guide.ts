@@ -213,7 +213,7 @@ export const GUIDE: GuideSection[] = [
     title: 'Combos, bounties, loot and sweeps',
     summary: 'The bonuses that stack on top of a tick.',
     body: [
-      'Tick habits within three minutes of each other for a combo, worth more the longer it runs. One habit a day carries a bounty and pays double. It is ringed in gold and moves to another habit each day. Now and then a tick drops loot, a crate of bonus XP that opens by itself.',
+      'Tick habits within three minutes of each other for a combo, worth more the longer it runs. One habit a day carries a bounty and pays double, ringed in gold. It goes to whatever you have let slide longest, counted in the days it was due and not done, so the things you keep putting off pay the most. When everything is on time, it moves around. Now and then a tick drops loot, a crate of bonus XP that opens by itself.',
       'Clear every job on the day for a clean sweep and 50 XP, and finish every step of a ritual in a day for 25 more. Combos and loot only come from ticks made on the day itself, so filling in the Log afterwards still counts, just without those two.',
     ],
     art: 'loot',
@@ -244,7 +244,7 @@ export const GUIDE: GuideSection[] = [
     summary: 'Coming back pays, tugs turn the heat up, and trophies mark the milestones.',
     body: [
       'Back after a couple of days away? Your first three habits pay a rested bonus, because returning is the hard part. Noting a tug turns the heat up, shown as stars on your card. Heat cools off by itself over a week and never touches your XP.',
-      'Trophies mark the milestones: a first clean sweep, a five habit combo, ten bounties, a week without a tug, a hundred habits done. Locked ones show how close you are.',
+      'Trophies mark the milestones, over thirty of them: a first clean sweep, a bounty on something you had left for a week, an eight habit combo, a month without a tug, a thousand habits done. Locked ones show how close you are.',
     ],
     art: 'heat',
   },

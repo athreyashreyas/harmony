@@ -6,7 +6,7 @@ import type {
   NudgeHistory,
   UserProfile,
 } from '@harmony/shared';
-import { isoDaysAgo } from '@harmony/shared';
+import { isoDaysAgo, type DoneMark } from '@harmony/shared';
 import type { StoredSubscription } from './webpush';
 
 // Direct Supabase access over PostgREST with the service role key (section
@@ -83,6 +83,7 @@ interface HabitRow {
   end_date: string | null;
   archived_at: string | null;
   polarity: Habit['polarity'] | null;
+  created_at: string | null;
 }
 
 interface LogRow {
@@ -147,7 +148,7 @@ function toHabit(r: HabitRow): Habit {
     startDate: r.start_date,
     endDate: r.end_date,
     order: 0,
-    createdAt: 0,
+    createdAt: r.created_at ? Date.parse(r.created_at) : 0,
     archivedAt: r.archived_at ? Date.parse(r.archived_at) : null,
     polarity: r.polarity ?? 'tend',
   };
@@ -296,7 +297,7 @@ export async function getUserBundle(
       : Promise.resolve([] as AreaRow[]),
     rest<HabitRow[]>(
       env,
-      `habits?${uid}&select=id,area_id,name,cadence,reminder_time,start_date,end_date,archived_at,polarity`,
+      `habits?${uid}&select=id,area_id,name,cadence,reminder_time,start_date,end_date,archived_at,polarity,created_at`,
     ),
     rest<LogRow[]>(env, `logs?${uid}&date=gte.${logsFrom}&deleted_at=is.null&select=habit_id,area_id,date`),
     rest<NudgeRow[]>(
@@ -435,4 +436,21 @@ export async function deleteUserCompletely(env: Env, userId: string): Promise<vo
   if (!res.ok) {
     throw new Error(`Admin user delete failed: ${res.status} ${await res.text()}`);
   }
+}
+
+interface MarkRow {
+  habit_id: string;
+  date: string;
+  logged_at: string;
+}
+
+// The ticks the Open World bounty needs to tell which job has been left
+// longest: three narrow columns over the lookback window. Fetched only when a
+// reminder is about to go out to someone playing, never on the per-minute scan.
+export async function getDoneMarks(env: Env, userId: string, days: number): Promise<DoneMark[]> {
+  const rows = await rest<MarkRow[]>(
+    env,
+    `logs?user_id=eq.${userId}&date=gte.${isoDaysAgo(days)}&deleted_at=is.null&select=habit_id,date,logged_at`,
+  );
+  return rows.map((r) => ({ habitId: r.habit_id, date: r.date, loggedAt: Date.parse(r.logged_at) }));
 }

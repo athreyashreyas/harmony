@@ -21,6 +21,14 @@ export const XP = {
   sweep: 50,
   /** A ritual whose every step was tended in one day. */
   ritual: 25,
+  /** A job that lands inside the day's city event (rush hour, night shift). */
+  event: 10,
+  /** The first job of a Payday. */
+  payday: 20,
+  /** Each of the weekly heist's first three stages. */
+  heistStage: 15,
+  /** The heist's last stage: the score itself. */
+  heistFinale: 100,
 } as const;
 
 /** Jobs logged within this long of each other chain into a combo. */
@@ -37,6 +45,20 @@ export const RESTED_JOBS = 3;
 export const LOOT_CHANCE = 12;
 /** What a drop can hold. Drawn evenly, so small is common and 50 is rare. */
 export const LOOT_TABLE = [5, 5, 5, 10, 10, 10, 15, 15, 20, 25, 30, 50] as const;
+
+/** City events. Rush hour pays for jobs done before this hour, the night
+ *  shift for jobs done from this one on, and lucky streets roll loot at this
+ *  chance instead of the usual. */
+export const RUSH_BEFORE_HOUR = 9;
+export const NIGHT_FROM_HOUR = 19;
+export const LUCKY_LOOT_CHANCE = 24;
+
+/** The weekly heist asks for this share of the week's planned jobs, never fewer
+ *  than HEIST_MIN, in four stages. A week that plans fewer than HEIST_MIN jobs
+ *  has no heist: there is too little to plan one around. */
+export const HEIST_SHARE = 0.6;
+export const HEIST_MIN = 3;
+export const HEIST_STAGES = 4;
 
 /** Heat reads tugs over this many days, each fading linearly to nothing. */
 export const HEAT_WINDOW_DAYS = 7;

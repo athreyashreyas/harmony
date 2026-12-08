@@ -37,6 +37,14 @@ export function startOfWeekISO(dateISO: string = todayISO()): string {
   return todayISO(date);
 }
 
+// The ISO date `n` days after `dateISO` (before, for a negative n), by the
+// local calendar, so a daylight-saving change never skips or repeats a day.
+export function addDaysISO(dateISO: string, n: number): string {
+  const date = dateFromISO(dateISO);
+  date.setDate(date.getDate() + n);
+  return todayISO(date);
+}
+
 export function weekdayLong(dateISO: string): string {
   return dateFromISO(dateISO).toLocaleDateString(undefined, { weekday: 'long' });
 }

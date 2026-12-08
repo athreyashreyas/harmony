@@ -12,6 +12,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 // another component's internals. A step whose target is not on screen (no tugs,
 // no bounty today) is skipped rather than pointing at nothing.
 
+/** What the job step shows a tick paying, read off the card it points at. */
+export interface TourExample {
+  stat: string;
+  gain: number;
+  xp: number;
+}
+
 interface Step {
   id: string;
   /** The `data-tour` value to spotlight; none for a centred card. */
@@ -20,48 +27,66 @@ interface Step {
   body: string;
 }
 
-const STEPS: Step[] = [
-  {
-    id: 'intro',
-    title: 'Your life is the game',
-    body: "Nothing here is played on a screen. You do the thing for real, tick it, and the reward lands that second. Show up and you level up into who you said you wanted to be.",
-  },
-  {
-    id: 'hud',
-    target: 'hud',
-    title: 'Your player card',
-    body: "Level, rank and today's board. XP only ever goes up, and a missed day costs nothing. Tap the card to see who you're becoming.",
-  },
-  {
-    id: 'radar',
-    target: 'radar',
-    title: 'Your map',
-    body: "Each district is an area of your life. The blips on the rim are today's jobs. Hold a district to see its stat and the reason you gave for it.",
-  },
-  {
-    id: 'job',
-    target: 'job',
-    title: 'Do it, then tick it',
-    body: 'Go and actually do it. When it is done, tick the circle and the stat pops right off the card: +2 Buffness, +10 XP.',
-  },
-  {
-    id: 'bounty',
-    target: 'bounty',
-    title: "Today's bounty",
-    body: 'One habit a day carries a bounty and pays double. It moves to a different one tomorrow.',
-  },
-  {
-    id: 'tugs',
-    target: 'tugs',
-    title: 'Heat',
-    body: 'Tugs are the pulls you are easing off. Noting one turns the heat up for a while. It cools down on its own and never takes XP away.',
-  },
-  {
-    id: 'finish',
-    title: 'Go live it',
-    body: 'Combos, loot, comebacks and trophies are hiding in there. You will find them. The guide lists every one if you want to know now.',
-  },
-];
+/** The steps, with the job step showing the stat the person will actually
+ *  see on the card it points at. */
+function stepsFor(example: TourExample | null): Step[] {
+  return [
+    {
+      id: 'intro',
+      title: 'Your life is the game',
+      body: "Nothing here is played on a screen. You do the thing for real, tick it, and the reward lands that second. Show up and you level up into who you said you wanted to be.",
+    },
+    {
+      id: 'hud',
+      target: 'hud',
+      title: 'Your player card',
+      body: "Level, rank and today's board, with the city's event for the day. XP only ever goes up, and a missed day costs nothing. Tap the card to see who you're becoming.",
+    },
+    {
+      id: 'phone',
+      target: 'phone',
+      title: 'Your phone',
+      body: 'A few characters text you about your actual day: the city, the week\'s heist, a coach, and a future you who remembers why you started.',
+    },
+    {
+      id: 'heist',
+      target: 'heist',
+      title: 'The weekly heist',
+      body: 'One big job a week, planned around your habits. Every habit you tick moves it on, and each stage pays. Pull it off by Saturday for the big score.',
+    },
+    {
+      id: 'radar',
+      target: 'radar',
+      title: 'Your map',
+      body: "Each district is an area of your life. The blips on the rim are today's jobs. Hold a district to see its stat and the reason you gave for it.",
+    },
+    {
+      id: 'job',
+      target: 'job',
+      title: 'Do it, then tick it',
+      body: example
+        ? `Go and actually do it. When it is done, tick the circle and it pays right off the card: +${example.gain} ${example.stat}, +${example.xp} XP.`
+        : 'Go and actually do it. When it is done, tick the circle and the stat for its area pops right off the card, with the XP.',
+    },
+    {
+      id: 'bounty',
+      target: 'bounty',
+      title: "Today's bounty",
+      body: 'One habit a day carries a bounty and pays double. It moves to a different one tomorrow.',
+    },
+    {
+      id: 'tugs',
+      target: 'tugs',
+      title: 'Heat',
+      body: 'Tugs are the pulls you are easing off. Noting one turns the heat up for a while. It cools down on its own and never takes XP away.',
+    },
+    {
+      id: 'finish',
+      title: 'Go live it',
+      body: 'Combos, loot, city events, paint jobs and trophies are hiding in there. You will find them. The guide lists every one if you want to know now.',
+    },
+  ];
+}
 
 const PAD = 8;
 const CARD_W = 300;
@@ -87,7 +112,15 @@ function findTarget(target: string | undefined): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
 }
 
-export default function PlayTour({ open, onDone }: { open: boolean; onDone: () => void }) {
+export default function PlayTour({
+  open,
+  onDone,
+  example,
+}: {
+  open: boolean;
+  onDone: () => void;
+  example: TourExample | null;
+}) {
   const reduce = useReducedMotion();
   // The steps that can run, decided once when the tour opens so the count in
   // the dots does not change underfoot.
@@ -96,9 +129,12 @@ export default function PlayTour({ open, onDone }: { open: boolean; onDone: () =
   const [rect, setRect] = useState<DOMRect | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
+  // Read when the tour opens; later ticks do not rewrite a step mid-tour.
+  const exampleRef = useRef(example);
+  exampleRef.current = example;
   useEffect(() => {
     if (!open) return;
-    setSteps(STEPS.filter((s) => !s.target || findTarget(s.target)));
+    setSteps(stepsFor(exampleRef.current).filter((s) => !s.target || findTarget(s.target)));
     setIndex(0);
   }, [open]);
 

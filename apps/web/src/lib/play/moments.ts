@@ -4,15 +4,25 @@ import type { Trophy } from './trophies';
 
 // The big moments a tap can set off, queued so they play one at a time in a
 // sensible order instead of stacking on top of each other. The small stuff (the
-// rising "+2 Buffness", the coin sound) happens instantly in fx.ts; only what
-// deserves the whole screen comes through here.
+// stat rising off the card, the coin sound) happens instantly in fx.ts; only
+// what deserves the whole screen comes through here.
 
 export type Moment =
   | { kind: 'statup'; statName: string; level: number; color: string }
   | { kind: 'loot'; value: number }
   | { kind: 'turf'; areaName: string; color: string; line: string }
   | { kind: 'sweep'; jobs: number; xp: number; line: string }
-  | { kind: 'levelup'; level: number; rank: Rank | null; why: string | null; line: string };
+  | { kind: 'heist'; name: string; stage: number; stages: number; stageName: string; done: number; goal: number; xp: number }
+  | { kind: 'heistdone'; name: string; xp: number; line: string }
+  | {
+      kind: 'levelup';
+      level: number;
+      rank: Rank | null;
+      why: string | null;
+      line: string;
+      /** A paint job the climb unlocked, shown as a swatch. */
+      paint: { name: string; ground: string } | null;
+    };
 
 export type QueuedMoment = Moment & { id: number };
 
@@ -44,8 +54,9 @@ export const useMoments = create<MomentStore>((set, get) => ({
     if (moments.length === 0) return;
     const next = [...get().stage, ...moments.map((m) => ({ ...m, id: ++seq }))];
     while (next.length > MAX_STAGE) {
-      // Never drop a level up; drop the oldest of anything else first.
-      const i = next.findIndex((m, idx) => idx > 0 && m.kind !== 'levelup');
+      // Never drop a level up or a finished heist; drop the oldest of anything
+      // else first.
+      const i = next.findIndex((m, idx) => idx > 0 && m.kind !== 'levelup' && m.kind !== 'heistdone');
       next.splice(i === -1 ? 1 : i, 1);
     }
     set({ stage: next });

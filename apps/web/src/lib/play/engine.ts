@@ -9,14 +9,16 @@
 //   - nothing new is stored or synced, so there is no schema to migrate;
 //   - a past day fixed in the Log counts, exactly like the Bloom garden.
 //
-// Bonuses that reward being present (combos, rested, loot, early and late) only
-// apply to "live" logs, ones made on the day they are for. Filling in last
-// Tuesday from the Log still earns base XP and stats, but not a combo for having
-// tapped five old days quickly.
+// Bonuses that reward being present (combos, rested, loot, city events, early
+// and late) only apply to "live" logs, ones made on the day they are for.
+// Filling in last Tuesday from the Log still earns base XP, stats and heist
+// progress, but not a combo for having tapped five old days quickly.
 
 import type { Area, Habit, Log, Ritual } from '@harmony/shared';
 import { canCarryBounty, daysBetween, isHabitDueOn, pickBountyId, safeCadence, stableHash, todayISO } from '@harmony/shared';
-import { startOfWeekISO } from '../time/dates';
+import { addDaysISO, startOfWeekISO } from '../time/dates';
+import { catchesTimedEvent, cityEventOn, lootChanceOn, type CityEvent, type CityEventKind } from './events';
+import { heistFor as heistPlanFor, heistName, heistPayAt, heistStage, type Heist } from './heist';
 import {
   COMBO_WINDOW_MS,
   HEAT_MAX,
@@ -34,13 +36,17 @@ import {
 import { statNamesFor } from './statNames';
 import { earnedTrophies, type TrophyContext, type TrophyId } from './trophies';
 
-export type AwardKind = 'base' | 'bounty' | 'combo' | 'rested' | 'loot';
+export type AwardKind = 'base' | 'bounty' | 'combo' | 'rested' | 'loot' | 'event' | 'heist';
 
 export interface AwardLine {
   kind: AwardKind;
   xp: number;
   /** For a combo: how many jobs long the chain is at this log. */
   chain?: number;
+  /** For a city event: which one this job caught. */
+  event?: CityEventKind;
+  /** For the weekly heist: the highest stage this job reached. */
+  stage?: number;
 }
 
 /** What one log earned, kept so a tick can show its own breakdown. */
@@ -80,6 +86,10 @@ export interface PlayTotals {
   late: number;
   comebacks: number;
   fullMapDays: number;
+  /** Weekly heists pulled off, every stage reached. */
+  heists: number;
+  /** Jobs that caught a city event. */
+  events: number;
   /** Longest run of days without a tug; null when there are no tugs at all. */
   longestLowStretch: number | null;
 }
@@ -96,6 +106,8 @@ export interface TodayBoard {
   swept: boolean;
   /** The chain the last live log of today closed on, and when. */
   combo: { chain: number; lastAt: number } | null;
+  /** Today's twist in the city. */
+  event: CityEvent;
 }
 
 export interface PlayState {
@@ -110,6 +122,8 @@ export interface PlayState {
   /** Heat stars, 0 to HEAT_MAX. */
   heat: number;
   today: TodayBoard;
+  /** This week's heist, or null when the week planned too little for one. */
+  heist: Heist | null;
   totals: PlayTotals;
   trophies: TrophyId[];
   /** What the trophies were judged on, so a locked card can show progress. */
@@ -129,6 +143,11 @@ export interface PlayInput {
   rituals?: Ritual[];
   /** Today's date; defaults to the device's. */
   today?: string;
+  /** Seeds the per-player rolls (the city's events, the heist's name), so two
+   *  people in one house get different days. The user id, in the app. */
+  seed?: string;
+  /** Stat names the person chose, by area id; anything else is suggested. */
+  statNames?: Record<string, string>;
 }
 
 /** The later of two ISO dates, either of which may be missing. */
@@ -143,6 +162,7 @@ function localDay(ms: number): string {
 
 export function computePlay(input: PlayInput): PlayState {
   const today = input.today ?? todayISO();
+  const seed = input.seed ?? '';
   const history = mergeHabits(input.history ?? input.habits, input.habits);
   const habitById = new Map(history.map((h) => [h.id, h]));
   const areaById = new Map(input.areas.map((a) => [a.id, a]));
@@ -180,6 +200,9 @@ export function computePlay(input: PlayInput): PlayState {
   // string checks below turn most of those away before it is called at all.
   const archiveDay = new Map<string, string>();
   for (const h of history) if (h.archivedAt != null) archiveDay.set(h.id, localDay(h.archivedAt));
+  // And the day each habit was made, for the same reason.
+  const madeDay = new Map<string, string>();
+  for (const h of history) madeDay.set(h.id, localDay(h.createdAt));
 
   /** The habit as it stood on `date`, or null when it could not have been due:
    *  not started, ended, archived by then, or a tug. */
@@ -207,14 +230,52 @@ export function computePlay(input: PlayInput): PlayState {
     return ids;
   }
 
-  function bountyOn(date: string, pool: Habit[]): string | null {
-    const candidates: Habit[] = [];
+  /** The day's bounty. Habits made before the day are drawn from, so a habit
+   *  added later in the day can never take a bounty that was already paid.
+   *  Only on a day when every habit is new (someone's first day) are the new
+   *  ones drawn from, and then only those made by the day's first tick, which
+   *  fixes the draw before anything can be claimed. `firstAt` is null while
+   *  the day has no tick yet. */
+  function bountyOn(date: string, pool: Habit[], firstAt: number | null): string | null {
+    const settled: Habit[] = [];
+    const fresh: Habit[] = [];
     for (const raw of pool) {
       const h = liveOn(raw, date);
-      if (h && canCarryBounty(h, date)) candidates.push(h);
+      if (!h || !canCarryBounty(h, date)) continue;
+      if ((madeDay.get(h.id) ?? '') < date) settled.push(h);
+      else if (firstAt == null || h.createdAt <= firstAt) fresh.push(h);
     }
-    return pickBountyId(candidates, date);
+    return pickBountyId(settled.length > 0 ? settled : fresh, date);
   }
+
+  // Each week's heist plan, worked out once per week that has a log. The plan
+  // counts habits made before the week began, as they stood when it began: a
+  // habit archived or ended partway through still counts for the whole week,
+  // so archiving one never moves the goal and takes back a stage already paid
+  // (see heist.ts).
+  const heistPlans = new Map<string, { goal: number; thresholds: number[] }>();
+  function heistWeek(week: string): { goal: number; thresholds: number[] } {
+    const known = heistPlans.get(week);
+    if (known) return known;
+    const days = Array.from({ length: 7 }, (_, i) => addDaysISO(week, i));
+    const lastDay = days[6];
+    let planned = 0;
+    for (const raw of history) {
+      if (raw.polarity === 'ease' || raw.startDate > lastDay) continue;
+      if ((madeDay.get(raw.id) ?? '') >= week) continue;
+      if (raw.endDate != null && raw.endDate < week) continue;
+      if (raw.archivedAt != null && (archiveDay.get(raw.id) ?? '') < week) continue;
+      const asItStood = raw.archivedAt == null && raw.endDate == null ? raw : { ...raw, archivedAt: null, endDate: null };
+      const due = dueInWeek(asItStood, days);
+      if (due === 0) continue;
+      const cadence = safeCadence(raw.cadence);
+      planned += cadence.kind === 'times-per-week' ? Math.min(due, Math.max(1, cadence.times ?? 1)) : due;
+    }
+    const plan = heistPlanFor(planned);
+    heistPlans.set(week, plan);
+    return plan;
+  }
+  const heistDone = new Map<string, number>();
 
   // The areas a Full Map day has to touch: active ones with a tend habit.
   const mapAreaIds = input.areas
@@ -248,6 +309,8 @@ export function computePlay(input: PlayInput): PlayState {
     late: 0,
     comebacks: 0,
     fullMapDays: 0,
+    heists: 0,
+    events: 0,
     longestLowStretch: null,
   };
   const awards = new Map<string, LogAward>();
@@ -283,10 +346,15 @@ export function computePlay(input: PlayInput): PlayState {
       if (rested) totals.comebacks++;
     }
     if (date === today) restedToday = rested;
-    const bountyId = bountyOn(date, history);
+    const bountyId = bountyOn(date, history, dayLogs[0]?.loggedAt ?? null);
+    const event = cityEventOn(date, seed);
+    const lootChance = lootChanceOn(event.kind, LOOT_CHANCE);
+    const week = startOfWeekISO(date);
+    const plan = heistWeek(week);
     let chain = 0;
     let lastLiveAt: number | null = null;
     let restedUsed = 0;
+    let liveSoFar = 0;
     const doneHabits = new Set<string>();
     const doneAreas = new Set<string>();
 
@@ -315,7 +383,7 @@ export function computePlay(input: PlayInput): PlayState {
           restedUsed++;
         }
 
-        if (stableHash(`loot:${log.habitId}:${date}`) % 100 < LOOT_CHANCE) {
+        if (stableHash(`loot:${log.habitId}:${date}`) % 100 < lootChance) {
           const value = LOOT_TABLE[stableHash(`loot-value:${log.habitId}:${date}`) % LOOT_TABLE.length];
           lines.push({ kind: 'loot', xp: value });
           totals.loot++;
@@ -323,9 +391,29 @@ export function computePlay(input: PlayInput): PlayState {
         }
 
         const hour = new Date(log.loggedAt).getHours();
+        if (event.kind === 'payday' && liveSoFar === 0) {
+          lines.push({ kind: 'event', xp: XP.payday, event: 'payday' });
+          totals.events++;
+        } else if (catchesTimedEvent(event.kind, hour)) {
+          lines.push({ kind: 'event', xp: XP.event, event: event.kind });
+          totals.events++;
+        }
+        liveSoFar++;
+
         if (hour < 8) totals.early++;
         else if (hour >= 22) totals.late++;
         if (date === today) todayLive++;
+      }
+
+      // Every job counts towards the week's heist, filled in later or not.
+      if (plan.goal > 0) {
+        const n = (heistDone.get(week) ?? 0) + 1;
+        heistDone.set(week, n);
+        const pay = heistPayAt(n, plan.thresholds);
+        if (pay.xp > 0) {
+          lines.push({ kind: 'heist', xp: pay.xp, stage: pay.stage });
+          if (pay.stage === plan.thresholds.length) totals.heists++;
+        }
       }
 
       const earned = lines.reduce((sum, l) => sum + l.xp, 0);
@@ -337,7 +425,10 @@ export function computePlay(input: PlayInput): PlayState {
       doneAreas.add(areaId);
     }
 
-    const jobs = jobsOn(date, history);
+    // The board as it stood at the day's last tick: a habit made after that
+    // was not on it yet, so adding one later never takes back a clean sweep.
+    const lastAt = dayLogs[dayLogs.length - 1]?.loggedAt ?? 0;
+    const jobs = jobsOn(date, history).filter((id) => (habitById.get(id)?.createdAt ?? 0) <= lastAt);
     if (jobs.length > 0 && jobs.every((id) => doneHabits.has(id))) {
       totals.sweeps++;
       xp += XP.sweep;
@@ -359,8 +450,9 @@ export function computePlay(input: PlayInput): PlayState {
 
   // Today's board, from the habits that are active now.
   const jobIds = jobsOn(today, input.habits);
-  const todayDone = new Set((tendByDate.get(today) ?? []).map((l) => l.habitId));
-  const bountyId = bountyOn(today, input.habits);
+  const todayLogs = tendByDate.get(today) ?? [];
+  const todayDone = new Set(todayLogs.map((l) => l.habitId));
+  const bountyId = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null);
   // Before today's first live tick, everything on record is what is known.
   const restedNow =
     restedToday ??
@@ -377,7 +469,7 @@ export function computePlay(input: PlayInput): PlayState {
 
   totals.longestLowStretch = longestTugFreeRun(history, tugLogs, today);
 
-  const names = statNamesFor(input.areas);
+  const names = statNamesFor(input.areas, input.statNames);
   const stats: StatLine[] = [...input.areas]
     .sort((a, b) => a.order - b.order)
     .map((a) => {
@@ -409,6 +501,7 @@ export function computePlay(input: PlayInput): PlayState {
     comebacks: totals.comebacks,
     rituals: totals.rituals,
     fullMapDays: totals.fullMapDays,
+    heists: totals.heists,
     level,
     // Only areas with a habit to tend can grow; one holding only tugs would
     // otherwise sit at level 1 and keep Well Rounded out of reach for good.
@@ -416,6 +509,22 @@ export function computePlay(input: PlayInput): PlayState {
     longestLowStretch: totals.longestLowStretch,
   };
   const trophies = earnedTrophies(trophyContext);
+
+  const thisWeek = startOfWeekISO(today);
+  const thisPlan = heistWeek(thisWeek);
+  const heistNow = heistDone.get(thisWeek) ?? 0;
+  const heist: Heist | null =
+    thisPlan.goal > 0
+      ? {
+          week: thisWeek,
+          endsOn: addDaysISO(thisWeek, 6),
+          name: heistName(thisWeek, seed),
+          goal: thisPlan.goal,
+          done: heistNow,
+          stage: heistStage(heistNow, thisPlan.thresholds),
+          thresholds: thisPlan.thresholds,
+        }
+      : null;
 
   return {
     xp,
@@ -435,12 +544,46 @@ export function computePlay(input: PlayInput): PlayState {
       restedLeft: restedNow ? Math.max(0, RESTED_JOBS - todayLive) : 0,
       swept: todaySwept,
       combo: todayCombo,
+      event: cityEventOn(today, seed),
     },
+    heist,
     totals,
     trophies,
     trophyContext,
     awards,
   };
+}
+
+/** How many of a week's seven days (Sunday first, so `days[i]` falls on
+ *  weekday i) a habit is due on. The weekday-shaped cadences are counted from
+ *  the index alone: with years of history this runs for every habit in every
+ *  week, and the scheduler parses two dates per call. Interval cadences, which
+ *  depend on the start date, still ask the scheduler. Agrees with isHabitDueOn
+ *  for a habit that is neither archived nor ended. */
+export function dueInWeek(habit: Habit, days: string[]): number {
+  const cadence = safeCadence(habit.cadence);
+  let due = 0;
+  for (let i = 0; i < days.length; i++) {
+    if (days[i] < habit.startDate) continue;
+    switch (cadence.kind) {
+      case 'daily':
+      case 'times-per-week':
+        due++;
+        break;
+      case 'weekdays':
+        if (i >= 1 && i <= 5) due++;
+        break;
+      case 'weekends':
+        if (i === 0 || i === 6) due++;
+        break;
+      case 'specific-days':
+        if ((cadence.days ?? []).includes(i)) due++;
+        break;
+      default:
+        if (isHabitDueOn(habit, days[i])) due++;
+    }
+  }
+  return due;
 }
 
 /** The active list wins over the history copy of the same habit, since it is

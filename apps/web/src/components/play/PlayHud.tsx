@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { liveCombo, type PlayState } from '../../lib/play/engine';
 import { playerGreeting } from '../../lib/play/copy';
 import { HEAT_MAX, COMBO_WINDOW_MS } from '../../lib/play/rules';
+import type { PaintJob } from '../../lib/play/unlocks';
 import { usePlay } from '../../lib/play/usePlay';
 
 // The player card at the top of Home in Open World: who you are in the game,
@@ -30,20 +31,31 @@ export default function PlayHud({
   state,
   bountyName,
   hasTugs,
+  paint,
+  title,
+  unread,
   onOpen,
+  onPhone,
 }: {
   name: string;
   state: PlayState;
   bountyName: string | null;
   hasTugs: boolean;
+  /** The paint job worn on the card (unlocks.ts). */
+  paint: PaintJob;
+  /** The title worn under the name, if any. */
+  title: string | null;
+  /** Texts on the phone not yet read. */
+  unread: number;
   onOpen: () => void;
+  onPhone: () => void;
 }) {
   const sound = usePlay((s) => s.sound);
   const setSound = usePlay((s) => s.setSound);
   const now = useComboNow(state);
   const combo = liveCombo(state, now);
   const pct = Math.min(100, Math.round((state.into / Math.max(1, state.need)) * 100));
-  const { jobIds, doneIds, bountyDone, restedLeft } = state.today;
+  const { jobIds, doneIds, bountyDone, restedLeft, event } = state.today;
 
   return (
     <div className="relative" data-tour="hud">
@@ -57,12 +69,15 @@ export default function PlayHud({
           `${state.into} of ${state.need} XP to the next level.`,
           jobIds.length > 0 ? `${doneIds.length} of ${jobIds.length} jobs done today.` : 'No jobs today.',
           bountyName && !bountyDone ? `Bounty on ${bountyName}.` : '',
+          event.kind !== 'clear' ? `Today in the city: ${event.title}. ${event.detail}` : '',
           'Open your player card.',
         ]
           .filter(Boolean)
           .join(' ')}
-        className="relative block w-full overflow-hidden rounded-[18px] px-4 pb-4 pt-3.5 text-left shadow-lift"
-        style={{ background: 'var(--play-hud-ground)', color: 'var(--play-hud-ink)' }}
+        className={`relative block w-full overflow-hidden rounded-[18px] px-4 pb-4 pt-3.5 text-left shadow-lift ${
+          paint.animated ? 'pw-paint-shimmer' : ''
+        }`}
+        style={{ background: paint.ground, color: 'var(--play-hud-ink)' }}
       >
         {/* A faint horizon grid, the strip's ground line. */}
         <span
@@ -77,7 +92,7 @@ export default function PlayHud({
           }}
         />
 
-        <span className="relative flex items-center gap-3 pr-9">
+        <span className="relative flex items-center gap-3">
           <motion.span
             key={state.level}
             initial={{ scale: 0.6, rotate: -10 }}
@@ -89,9 +104,10 @@ export default function PlayHud({
             <span className="pw-display text-[28px] leading-none">{state.level}</span>
           </motion.span>
           <span className="min-w-0 flex-1">
-            <span className="pw-display block truncate text-[26px] leading-[1.05]">{name}</span>
+            {/* Only the name shares its line with the phone and sound buttons. */}
+            <span className="pw-display block truncate pr-[72px] text-[26px] leading-[1.05]">{name}</span>
             <span className="block truncate text-xs font-semibold opacity-90">
-              {state.rank.name} · {playerGreeting(state)}
+              {state.rank.name} · {title ? <span className="rounded-md bg-black/25 px-1.5 py-px">“{title}”</span> : playerGreeting(state)}
             </span>
           </span>
         </span>
@@ -127,8 +143,38 @@ export default function PlayHud({
               Combo ×{combo.chain}
             </Chip>
           )}
+          {event.kind !== 'clear' && (
+            <Chip tone="ink">
+              {event.icon} {event.title}
+            </Chip>
+          )}
           {hasTugs && <Heat stars={state.heat} />}
         </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onPhone}
+        data-tour="phone"
+        aria-label={unread > 0 ? `Phone, ${unread} new text${unread === 1 ? '' : 's'}` : 'Phone'}
+        className="absolute right-12 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/20 text-white"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+          <path d="M10.5 18.5h3" />
+        </svg>
+        {unread > 0 && (
+          <motion.span
+            key={unread}
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 600, damping: 16 }}
+            className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ff3b5c] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white/80"
+            aria-hidden="true"
+          >
+            {unread > 9 ? '9+' : unread}
+          </motion.span>
+        )}
       </button>
 
       <button
@@ -153,7 +199,7 @@ function Chip({
   pulse = false,
 }: {
   children: ReactNode;
-  tone?: 'plain' | 'gold' | 'pink' | 'violet';
+  tone?: 'plain' | 'gold' | 'pink' | 'violet' | 'ink';
   pulse?: boolean;
 }) {
   const tones = {
@@ -161,6 +207,7 @@ function Chip({
     gold: 'bg-[#ffd23f] text-[#3a2400]',
     pink: 'bg-white text-[#c4114f]',
     violet: 'bg-[#2b0f4d]/70 text-white',
+    ink: 'bg-black/30 text-white',
   } as const;
   return (
     <span

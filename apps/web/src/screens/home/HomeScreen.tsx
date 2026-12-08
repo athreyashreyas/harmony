@@ -20,7 +20,9 @@ import RitualPlayer from '../../components/RitualPlayer/RitualPlayer';
 import RitualSheet from '../../components/RitualSheet/RitualSheet';
 import SortMenu, { type SortOption } from '../../components/SortMenu/SortMenu';
 import TruncatedText from '../../components/TruncatedText/TruncatedText';
+import HeistCard from '../../components/play/HeistCard';
 import MomentStage from '../../components/play/MomentStage';
+import PhoneSheet from '../../components/play/PhoneSheet';
 import PlayerSheet from '../../components/play/PlayerSheet';
 import PlayHud from '../../components/play/PlayHud';
 import PlayTour from '../../components/play/PlayTour';
@@ -332,8 +334,9 @@ export default function HomeScreen() {
   // Every tick and untick goes through here: the reward lands the same
   // instant the check fills, then the log is written.
   function handleToggle(habit: Habit, rect: DOMRect | null) {
-    game.celebrate(habit, rect);
-    void toggle(habit);
+    const at = Date.now();
+    game.celebrate(habit, rect, at);
+    void toggle(habit, undefined, at);
   }
 
   const noteForToday = noteHabit
@@ -417,8 +420,17 @@ export default function HomeScreen() {
             state={playState}
             bountyName={game.bountyName}
             hasTugs={habits.some((h) => h.polarity === 'ease')}
+            paint={game.paint}
+            title={game.title}
+            unread={game.phone.unread}
             onOpen={game.player.show}
+            onPhone={game.phone.show}
           />
+          {habits.some((h) => h.polarity !== 'ease') && (
+            <div className="mt-3">
+              <HeistCard heist={playState.heist} today={today} />
+            </div>
+          )}
         </div>
       )}
 
@@ -732,12 +744,14 @@ export default function HomeScreen() {
           <PlayerSheet
             open={game.player.open}
             onClose={game.player.hide}
+            userId={profile.id}
             name={profile.firstName.trim()}
             state={playState}
             areas={areas}
             onReplayTour={game.tour.replay}
           />
-          <PlayTour open={game.tour.open} onDone={game.tour.finish} />
+          <PhoneSheet open={game.phone.open} onClose={game.phone.hide} texts={game.phone.texts} fresh={game.phone.fresh} />
+          <PlayTour open={game.tour.open} onDone={game.tour.finish} example={game.tour.example} />
         </>
       )}
     </TabScreen>

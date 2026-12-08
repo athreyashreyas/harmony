@@ -3,11 +3,12 @@
 // numbers all come from reward.ts; this file only decides how they land.
 
 import { announce, burst, floatLines, haptic, ring, siren, whisper, type FloatLine } from './fx';
-import { heatLine, levelUpLine, sweepLine, turfLine } from './copy';
+import { heatLine, heistLine, levelUpLine, sweepLine, turfLine } from './copy';
+import { HEIST_STAGE_NAMES } from './heist';
 import { useMoments, type Moment } from './moments';
 import { GOLD_SPRAY, PW_XP } from './palette';
 import type { TickReward, TugReward } from './reward';
-import { HEAT_MAX } from './rules';
+import { HEAT_MAX, HEIST_STAGES } from './rules';
 import { sfx } from './sound';
 
 const XP_COLOR = `var(--play-xp, ${PW_XP})`;
@@ -26,8 +27,8 @@ function anchor(rect: DOMRect | null): { x: number; y: number } {
 export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options): void {
   const at = anchor(rect);
 
-  // The instant reward: the stat first, big, in the area's own colour (this is
-  // the "+2 Buffness"), then the XP, then whatever bonuses stacked on top.
+  // The instant reward: the stat first, big, in the area's own colour, then
+  // the XP, then whatever bonuses stacked on top.
   const lines: FloatLine[] = [
     { text: `+${r.stat.gain} ${r.stat.name}`, color: r.color, size: 'big' },
     { text: `+${r.xp} XP`, color: XP_COLOR, size: 'mid' },
@@ -35,6 +36,8 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
   if (r.bounty) lines.push({ text: 'Bounty ×2', color: GOLD_COLOR, size: 'small' });
   if (r.chain >= 2) lines.push({ text: `Combo ×${r.chain}`, color: 'var(--play-pink, #f23d6d)', size: 'small' });
   if (r.rested) lines.push({ text: 'Rested ×2', color: 'var(--play-violet, #7b2ff7)', size: 'small' });
+  if (r.event) lines.push({ text: `${r.event.title} +${r.event.xp}`, color: 'var(--play-sun, #ff8a3d)', size: 'small' });
+  if (r.heist && !r.heist.finale) lines.push({ text: `Heist +${r.heist.xp}`, color: GOLD_COLOR, size: 'small' });
   floatLines(at, lines);
 
   if (opts.sound) sfx.job(r.chain);
@@ -48,10 +51,23 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
   if (r.stat.levelUp) queue.push({ kind: 'statup', statName: r.stat.name, level: r.stat.level, color: r.color });
   if (r.loot) queue.push({ kind: 'loot', value: r.loot });
   if (r.turf && r.area) queue.push({ kind: 'turf', areaName: r.area.name, color: r.color, line: turfLine() });
+  if (r.heist && !r.heist.finale) {
+    queue.push({
+      kind: 'heist',
+      name: r.heist.name,
+      stage: r.heist.stage,
+      stages: HEIST_STAGES,
+      stageName: HEIST_STAGE_NAMES[r.heist.stage - 1] ?? 'Stage',
+      done: r.heist.done,
+      goal: r.heist.goal,
+      xp: r.heist.xp,
+    });
+  }
   if (r.sweep) {
     const sweepXp = r.lines.find((l) => l.kind === 'sweep')?.xp ?? 0;
     queue.push({ kind: 'sweep', jobs: r.sweep.jobs, xp: sweepXp, line: sweepLine() });
   }
+  if (r.heist?.finale) queue.push({ kind: 'heistdone', name: r.heist.name, xp: r.heist.xp, line: heistLine() });
   if (r.levelUp) {
     queue.push({
       kind: 'levelup',
@@ -59,6 +75,7 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
       rank: r.levelUp.newRank,
       why: r.area?.whySentence?.trim() || null,
       line: levelUpLine(),
+      paint: r.levelUp.paint ? { name: r.levelUp.paint.name, ground: r.levelUp.paint.ground } : null,
     });
   }
   const moments = useMoments.getState();
@@ -73,9 +90,12 @@ function spokenTick(r: TickReward): string {
   if (r.bounty) parts.push('Bounty claimed.');
   if (r.chain >= 2) parts.push(`Combo of ${r.chain}.`);
   if (r.loot) parts.push(`Loot, ${r.loot} XP.`);
+  if (r.event) parts.push(`${r.event.title}, ${r.event.xp} XP.`);
+  if (r.heist) parts.push(r.heist.finale ? `Heist complete, ${r.heist.name}.` : `Heist stage ${r.heist.stage} of ${HEIST_STAGES}.`);
   if (r.sweep) parts.push('Day cleared.');
   if (r.stat.levelUp) parts.push(`${r.stat.name} is level ${r.stat.level}.`);
   if (r.levelUp) parts.push(`Level ${r.levelUp.to}${r.levelUp.newRank ? `, new rank ${r.levelUp.newRank.name}` : ''}.`);
+  if (r.levelUp?.paint) parts.push(`Unlocked the ${r.levelUp.paint.name} paint job.`);
   for (const t of r.trophies) parts.push(`Trophy: ${t.name}.`);
   return parts.join(' ');
 }

@@ -39,6 +39,13 @@ export const heatLine = deck([
   'Noted. Lay low and it fades.',
 ]);
 
+export const heistLine = deck([
+  'Clean getaway. Every job of it real.',
+  'The whole week, pulled off for real.',
+  'Planned on Sunday, done by you.',
+  'Crew of one. Job done.',
+]);
+
 export const turfLine = deck([
   'Every petal of it, full.',
   'Locked in. Tended all the way.',

@@ -10,6 +10,7 @@ import { useUserData } from '../useUserData';
 import { useSettings } from '../../store/useSettings';
 import { computePlay, type PlayInput, type PlayState } from './engine';
 import { mergeLogs } from './history';
+import { cleanStatName } from './statNames';
 
 // Open World's own state: a few per-device preferences, and the slice of
 // history older than the app's live 60-day log window, which levels and
@@ -19,7 +20,11 @@ import { mergeLogs } from './history';
 // purpose. Sound is a property of the device in your hand (the phone on silent
 // in a meeting, the tablet at home), and keeping these off the row means the
 // game needed no schema change at all. The theme, which is what turns the game
-// on, does sync, so Open World itself follows you across devices.
+// on, does sync, so Open World itself follows you across devices. The style
+// picks (paint job, title, stat names) are looks, not progress: what they
+// unlock is worked out from the synced logs, so nothing earned is lost when a
+// new device starts on the defaults. Looks are kept per account, so two people
+// sharing a device each keep their own card.
 
 const PREFS_KEY = 'harmony.play.prefs';
 const TOUR_KEY = 'harmony.play.tour.';
@@ -41,9 +46,42 @@ interface PlayPrefs {
   sound: boolean;
   /** The gentle "+1 Area" note on the calm themes. Off unless asked for. */
   littleWins: boolean;
+  /** Each account's player card looks, by user id. */
+  looks: Record<string, Looks>;
+  /** Stat names the person chose, by area id (area ids are already per account). */
+  statNames: Record<string, string>;
 }
 
-const DEFAULT_PREFS: PlayPrefs = { sound: true, littleWins: false };
+export interface Looks {
+  /** The paint job on the player card (unlocks.ts). Worn only once unlocked. */
+  paint: string;
+  /** The trophy whose title is worn on the player card, or null for none. */
+  title: string | null;
+}
+
+const DEFAULT_LOOKS: Looks = { paint: 'stock', title: null };
+const DEFAULT_PREFS: PlayPrefs = { sound: true, littleWins: false, looks: {}, statNames: {} };
+
+function readLooks(raw: unknown): Record<string, Looks> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, Looks> = {};
+  for (const [user, v] of Object.entries(raw)) {
+    if (!v || typeof v !== 'object') continue;
+    const { paint, title } = v as Partial<Looks>;
+    out[user] = {
+      paint: typeof paint === 'string' ? paint : DEFAULT_LOOKS.paint,
+      title: typeof title === 'string' ? title : null,
+    };
+  }
+  return out;
+}
+
+function readNames(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) if (typeof v === 'string' && v.trim()) out[k] = v;
+  return out;
+}
 
 function readPrefs(): PlayPrefs {
   try {
@@ -53,6 +91,8 @@ function readPrefs(): PlayPrefs {
     return {
       sound: typeof parsed.sound === 'boolean' ? parsed.sound : DEFAULT_PREFS.sound,
       littleWins: typeof parsed.littleWins === 'boolean' ? parsed.littleWins : DEFAULT_PREFS.littleWins,
+      looks: readLooks(parsed.looks),
+      statNames: readNames(parsed.statNames),
     };
   } catch {
     return DEFAULT_PREFS;
@@ -78,21 +118,53 @@ interface History {
 interface PlayStore extends PlayPrefs {
   setSound: (on: boolean) => void;
   setLittleWins: (on: boolean) => void;
+  setPaint: (userId: string, id: string) => void;
+  setTitle: (userId: string, trophyId: string | null) => void;
+  /** Name a stat; an empty name goes back to the suggested one. */
+  setStatName: (areaId: string, name: string) => void;
   history: History | null;
   loadHistory: (userId: string) => Promise<void>;
 }
 
 let historyRequest = 0;
 
+function prefsOf(s: PlayPrefs): PlayPrefs {
+  return { sound: s.sound, littleWins: s.littleWins, looks: s.looks, statNames: s.statNames };
+}
+
+/** One account's card looks, the defaults until it picks any. */
+export function useLooks(userId: string | null | undefined): Looks {
+  const mine = usePlay((s) => (userId ? s.looks[userId] : undefined));
+  return mine ?? DEFAULT_LOOKS;
+}
+
 export const usePlay = create<PlayStore>((set, get) => ({
   ...readPrefs(),
   setSound: (sound) => {
     set({ sound });
-    writePrefs({ sound, littleWins: get().littleWins });
+    writePrefs(prefsOf(get()));
   },
   setLittleWins: (littleWins) => {
     set({ littleWins });
-    writePrefs({ sound: get().sound, littleWins });
+    writePrefs(prefsOf(get()));
+  },
+  setPaint: (userId, paint) => {
+    const looks = get().looks;
+    set({ looks: { ...looks, [userId]: { ...(looks[userId] ?? DEFAULT_LOOKS), paint } } });
+    writePrefs(prefsOf(get()));
+  },
+  setTitle: (userId, title) => {
+    const looks = get().looks;
+    set({ looks: { ...looks, [userId]: { ...(looks[userId] ?? DEFAULT_LOOKS), title } } });
+    writePrefs(prefsOf(get()));
+  },
+  setStatName: (areaId, name) => {
+    const next = { ...get().statNames };
+    const clean = cleanStatName(name);
+    if (clean) next[areaId] = clean;
+    else delete next[areaId];
+    set({ statNames: next });
+    writePrefs(prefsOf(get()));
   },
   history: null,
   loadHistory: async (userId) => {
@@ -152,6 +224,7 @@ export function usePlayInput(enabled: boolean): PlayInput | null {
   const rituals = useSettings((s) => s.notifications?.rituals) ?? EMPTY_RITUALS;
   const history = usePlay((s) => s.history);
   const loadHistory = usePlay((s) => s.loadHistory);
+  const statNames = usePlay((s) => s.statNames);
   const userId = profile?.id;
 
   // Reread the archive when the game turns on, and when the set of habits
@@ -177,8 +250,10 @@ export function usePlayInput(enabled: boolean): PlayInput | null {
       logs: mergeLogs(mine.archive, logs, liveWindowStart()),
       rituals,
       today,
+      seed: userId,
+      statNames,
     };
-  }, [enabled, loaded, userId, history, areas, habits, logs, rituals, today]);
+  }, [enabled, loaded, userId, history, areas, habits, logs, rituals, today, statNames]);
 }
 
 export function usePlayState(input: PlayInput | null): PlayState | null {

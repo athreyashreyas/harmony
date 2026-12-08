@@ -18,7 +18,9 @@ const HOLD_MS: Record<QueuedMoment['kind'], number> = {
   statup: 1700,
   loot: 1900,
   turf: 2300,
+  heist: 2400,
   sweep: 3400,
+  heistdone: 4800,
   levelup: 6500,
 };
 
@@ -26,7 +28,9 @@ const BLOCKING: Record<QueuedMoment['kind'], boolean> = {
   statup: false,
   loot: false,
   turf: false,
+  heist: false,
   sweep: true,
+  heistdone: true,
   levelup: true,
 };
 
@@ -118,6 +122,21 @@ function playEffects(m: QueuedMoment, sound: boolean): void {
       coinFountain(GOLD_SPRAY, 56);
       haptic([40, 40, 80]);
       break;
+    case 'heist':
+      if (sound) sfx.heistStage(m.stage);
+      burst(cx, window.innerHeight * 0.2, GOLD_SPRAY, { count: 28, power: 7, shape: 'coin', sparks: 8 });
+      haptic([15, 25, 15]);
+      break;
+    case 'heistdone':
+      window.setTimeout(() => {
+        if (sound) sfx.score();
+        flash(PW_GOLD, 600);
+        shake(1);
+        coinFountain(GOLD_SPRAY, 90);
+        window.setTimeout(() => confettiStorm(SUNSET_SPRAY, 160, 900), 200);
+        haptic([50, 30, 50, 30, 140]);
+      }, 650);
+      break;
     case 'levelup':
       if (sound) sfx.levelUp();
       flash('#ffffff', 700);
@@ -168,9 +187,127 @@ function MomentBody({ moment: m }: { moment: QueuedMoment }) {
           />
         </>
       );
+    case 'heist':
+      return <HeistTicket moment={m} />;
+    case 'heistdone':
+      return <HeistDone name={m.name} xp={m.xp} line={m.line} />;
     case 'levelup':
-      return <LevelUp level={m.level} rankName={m.rank?.name ?? null} why={m.why} line={m.line} />;
+      return <LevelUp level={m.level} rankName={m.rank?.name ?? null} why={m.why} line={m.line} paint={m.paint} />;
   }
+}
+
+type HeistMoment = Extract<QueuedMoment, { kind: 'heist' }>;
+
+/** A stage of the week's heist: a ticket drops in from the top with the
+ *  stage pips filling, and leaves the screen to the list underneath. */
+function HeistTicket({ moment: m }: { moment: HeistMoment }) {
+  return (
+    <motion.div
+      className="absolute top-[14%] w-[min(88vw,340px)] -rotate-2 rounded-2xl px-4 py-3 text-white shadow-lift"
+      style={{ background: 'linear-gradient(118deg, #1b1030 0%, #3a1a52 60%, #1b1030 100%)' }}
+      initial={{ y: -120, rotate: -8 }}
+      animate={{ y: 0, rotate: -2 }}
+      exit={{ y: -120, opacity: 0 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="pw-display truncate text-xs tracking-[0.2em] text-[#ffd23f]">
+          Heist · stage {m.stage} of {m.stages}
+        </span>
+        <span className="pw-display shrink-0 text-sm text-[#ffd23f]">+{m.xp} XP</span>
+      </div>
+      <p className="pw-display mt-1 text-3xl leading-none">{m.stageName}</p>
+      <p className="mt-1 truncate text-xs text-white/75">
+        {m.name} · {m.done} of {m.goal} jobs
+      </p>
+      <div className="mt-2.5 flex gap-1.5" aria-hidden="true">
+        {Array.from({ length: m.stages }, (_, i) => (
+          <motion.span
+            key={i}
+            className="h-1.5 flex-1 rounded-full"
+            initial={{ backgroundColor: i < m.stage - 1 ? PW_GOLD : 'rgba(255,255,255,0.2)' }}
+            animate={{ backgroundColor: i < m.stage ? PW_GOLD : 'rgba(255,255,255,0.2)' }}
+            transition={{ delay: 0.35 }}
+          />
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+/** The week's heist pulled off: a vault door spins open on a gold glow, then
+ *  the take is counted out. */
+function HeistDone({ name, xp, line }: { name: string; xp: number; line: string }) {
+  return (
+    <>
+      <div className="absolute inset-0 bg-[#0d0618]/85" />
+      <div className="relative flex flex-col items-center text-center text-white">
+        <div className="relative h-40 w-40">
+          <motion.div
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full"
+            style={{ background: 'radial-gradient(circle, rgb(255 210 63 / 0.85) 0%, rgb(255 138 61 / 0.35) 45%, transparent 70%)' }}
+            initial={{ scale: 0.2, opacity: 0 }}
+            animate={{ scale: 1.25, opacity: 1 }}
+            transition={{ delay: 0.55, duration: 0.5 }}
+          />
+          <motion.svg
+            viewBox="0 0 100 100"
+            className="absolute inset-0"
+            aria-hidden="true"
+            initial={{ rotate: 0, scale: 1 }}
+            animate={{ rotate: 200, scale: [1, 1, 0.2], opacity: [1, 1, 0] }}
+            transition={{ rotate: { duration: 0.6, ease: 'easeInOut' }, scale: { duration: 0.95, times: [0, 0.62, 1] }, opacity: { duration: 0.95, times: [0, 0.62, 1] } }}
+          >
+            <circle cx="50" cy="50" r="46" fill="#2c2f3a" stroke="#8a90a0" strokeWidth="3" />
+            <circle cx="50" cy="50" r="34" fill="none" stroke="#5a6070" strokeWidth="2" strokeDasharray="4 3" />
+            {[0, 60, 120, 180, 240, 300].map((a) => (
+              <line key={a} x1="50" y1="50" x2={50 + 26 * Math.sin((a * Math.PI) / 180)} y2={50 - 26 * Math.cos((a * Math.PI) / 180)} stroke="#c9cdd6" strokeWidth="4" strokeLinecap="round" />
+            ))}
+            <circle cx="50" cy="50" r="9" fill="#c9cdd6" />
+          </motion.svg>
+          <motion.span
+            className="absolute inset-0 flex items-center justify-center text-6xl"
+            aria-hidden="true"
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ delay: 0.75, type: 'spring', stiffness: 420, damping: 14 }}
+          >
+            💰
+          </motion.span>
+        </div>
+        <motion.p
+          className="pw-display mt-3 text-sm tracking-[0.25em] text-[#ffd23f]"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+        >
+          {name}
+        </motion.p>
+        <motion.p
+          className="pw-display text-6xl leading-none"
+          style={{ textShadow: '3px 3px 0 #f23d6d, 6px 6px 0 rgb(0 0 0 / 0.35)' }}
+          initial={{ scale: 1.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.9, type: 'spring', stiffness: 420, damping: 18 }}
+        >
+          Heist complete
+        </motion.p>
+        <motion.p
+          className="pw-display mt-2 text-3xl text-[#ffd23f]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1.1 }}
+        >
+          +{xp} XP
+        </motion.p>
+        <motion.p className="mt-3 max-w-xs text-sm text-white/85" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3 }}>
+          {line}
+        </motion.p>
+        <p className="mt-6 text-[11px] uppercase tracking-[0.2em] text-white/50">Tap to carry on</p>
+      </div>
+    </>
+  );
 }
 
 /** A slanted band across the screen, the shape every big moment shares. */
@@ -211,7 +348,19 @@ function Banner({
   );
 }
 
-function LevelUp({ level, rankName, why, line }: { level: number; rankName: string | null; why: string | null; line: string }) {
+function LevelUp({
+  level,
+  rankName,
+  why,
+  line,
+  paint,
+}: {
+  level: number;
+  rankName: string | null;
+  why: string | null;
+  line: string;
+  paint: { name: string; ground: string } | null;
+}) {
   return (
     <>
       <div className="absolute inset-0 bg-[#12051f]/80" />
@@ -257,6 +406,17 @@ function LevelUp({ level, rankName, why, line }: { level: number; rankName: stri
             transition={{ delay: 0.45, type: 'spring', stiffness: 500, damping: 16 }}
           >
             New rank · {rankName}
+          </motion.p>
+        )}
+        {paint && (
+          <motion.p
+            className="mt-2 flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-xs font-semibold text-white ring-1 ring-white/25"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+          >
+            <span className="h-5 w-8 rounded-full ring-1 ring-white/40" style={{ background: paint.ground }} aria-hidden="true" />
+            Unlocked · {paint.name} paint job
           </motion.p>
         )}
         <motion.p
@@ -359,6 +519,7 @@ function TrophyLane({ toasts, sound }: { toasts: TrophyToast[]; sound: boolean }
               <span className="pw-display block text-xs tracking-[0.18em] text-[#ffd23f]">Trophy unlocked</span>
               <span className="pw-display block truncate text-xl leading-tight">{head.trophy.name}</span>
               <span className="block truncate text-xs text-white/80">{head.trophy.how}</span>
+              <span className="block truncate text-[11px] font-semibold text-[#ffd23f]">New title to wear · {head.trophy.title}</span>
             </span>
           </motion.button>
         )}

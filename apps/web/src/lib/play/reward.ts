@@ -6,9 +6,12 @@ import type { Area, Habit, Log } from '@harmony/shared';
 import { todayISO } from '@harmony/shared';
 import { computeAreaActivity } from '../../components/Bloom/activity';
 import { isMaxed } from '../celebrate/celebration';
-import { computePlay, type AwardKind, type PlayInput, type PlayState } from './engine';
+import { computePlay, type AwardKind, type AwardLine, type PlayInput, type PlayState } from './engine';
+import { eventLabel, type CityEventKind } from './events';
+import { HEIST_STAGE_NAMES } from './heist';
 import { XP, type Rank } from './rules';
 import { trophyById, type Trophy } from './trophies';
+import { paintUnlockedBetween, type PaintJob } from './unlocks';
 
 export type RewardLineKind = AwardKind | 'sweep' | 'ritual';
 
@@ -32,7 +35,11 @@ export interface TickReward {
   rested: boolean;
   sweep: { jobs: number } | null;
   ritualBonus: number;
-  levelUp: { from: number; to: number; newRank: Rank | null } | null;
+  /** The city event this job caught, and what it paid. */
+  event: { kind: CityEventKind; title: string; xp: number } | null;
+  /** The heist stage this job reached; `finale` when it was the score. */
+  heist: { stage: number; finale: boolean; name: string; xp: number; done: number; goal: number } | null;
+  levelUp: { from: number; to: number; newRank: Rank | null; paint: PaintJob | null } | null;
   trophies: Trophy[];
   /** This tap filled the area's petal all the way. */
   turf: boolean;
@@ -49,18 +56,22 @@ export interface TugReward {
 
 const TICK_ID = '__open-world-tick__';
 
-function lineLabel(kind: RewardLineKind, chain?: number): string {
+function lineLabel(kind: RewardLineKind, line?: AwardLine): string {
   switch (kind) {
     case 'base':
       return 'Job done';
     case 'bounty':
       return 'Bounty';
     case 'combo':
-      return `Combo ×${chain ?? 2}`;
+      return `Combo ×${line?.chain ?? 2}`;
     case 'rested':
       return 'Rested';
     case 'loot':
       return 'Loot';
+    case 'event':
+      return line?.event ? eventLabel(line.event) : 'City event';
+    case 'heist':
+      return `Heist · ${HEIST_STAGE_NAMES[Math.max(0, (line?.stage ?? 1) - 1)] ?? 'Stage'}`;
     case 'sweep':
       return 'Clean sweep';
     case 'ritual':
@@ -100,7 +111,7 @@ export function rewardForTick(
   const lines: RewardLine[] = (award?.lines ?? []).map((l) => ({
     kind: l.kind,
     xp: l.xp,
-    label: lineLabel(l.kind, l.chain),
+    label: lineLabel(l.kind, l),
   }));
   const swept = after.totals.sweeps > before.totals.sweeps;
   if (swept) lines.push({ kind: 'sweep', xp: XP.sweep, label: lineLabel('sweep') });
@@ -114,6 +125,9 @@ export function rewardForTick(
     .filter((id) => !before.trophies.includes(id))
     .map(trophyById)
     .filter((t): t is Trophy => t != null);
+
+  const eventLine = award?.lines.find((l) => l.kind === 'event');
+  const heistLine = award?.lines.find((l) => l.kind === 'heist');
 
   const turf =
     area != null &&
@@ -139,9 +153,26 @@ export function rewardForTick(
     rested: award?.lines.some((l) => l.kind === 'rested') ?? false,
     sweep: swept ? { jobs: after.today.jobIds.length } : null,
     ritualBonus,
+    event: eventLine?.event ? { kind: eventLine.event, title: eventLabel(eventLine.event), xp: eventLine.xp } : null,
+    heist:
+      heistLine && after.heist
+        ? {
+            stage: heistLine.stage ?? 1,
+            finale: (heistLine.stage ?? 0) >= after.heist.thresholds.length,
+            name: after.heist.name,
+            xp: heistLine.xp,
+            done: after.heist.done,
+            goal: after.heist.goal,
+          }
+        : null,
     levelUp:
       after.level > before.level
-        ? { from: before.level, to: after.level, newRank: after.rank.name !== before.rank.name ? after.rank : null }
+        ? {
+            from: before.level,
+            to: after.level,
+            newRank: after.rank.name !== before.rank.name ? after.rank : null,
+            paint: paintUnlockedBetween(before.level, after.level),
+          }
         : null,
     trophies: newTrophies,
     turf,

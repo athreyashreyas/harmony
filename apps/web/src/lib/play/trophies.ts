@@ -22,7 +22,9 @@ export type TrophyId =
   | 'laying-low'
   | 'full-crew'
   | 'full-map'
-  | 'double-digits';
+  | 'double-digits'
+  | 'heist-1'
+  | 'heist-4';
 
 /** Everything the trophies are judged on, gathered by the engine in one pass. */
 export interface TrophyContext {
@@ -36,6 +38,7 @@ export interface TrophyContext {
   comebacks: number;
   rituals: number;
   fullMapDays: number;
+  heists: number;
   level: number;
   /** Stat levels, one per active area. */
   statLevels: number[];
@@ -49,6 +52,8 @@ export interface Trophy {
   /** How to earn it, in one line. */
   how: string;
   icon: string;
+  /** The title it lets someone wear on their player card. */
+  title: string;
   /** Where someone stands against the goal, for the locked card's progress. */
   progress: (c: TrophyContext) => { current: number; goal: number };
 }
@@ -59,23 +64,26 @@ const count = (pick: (c: TrophyContext) => number, goal: number) => (c: TrophyCo
 });
 
 export const TROPHIES: Trophy[] = [
-  { id: 'first-job', name: 'First Job', how: 'Tend your very first habit.', icon: '🏁', progress: count((c) => c.jobs, 1) },
-  { id: 'clean-sweep', name: 'Clean Sweep', how: 'Clear every job on the board in one day.', icon: '🧹', progress: count((c) => c.sweeps, 1) },
-  { id: 'chain-3', name: 'Chain Reaction', how: 'Tend three jobs back to back for a combo.', icon: '💥', progress: count((c) => c.bestCombo, 3) },
-  { id: 'bounty-1', name: 'Bounty Hunter', how: "Claim a day's bounty.", icon: '🎯', progress: count((c) => c.bounties, 1) },
-  { id: 'loot-1', name: 'Lucky Find', how: 'Find your first loot drop.', icon: '🎁', progress: count((c) => c.loot, 1) },
-  { id: 'comeback', name: 'Comeback Kid', how: 'Come back after a few days away. It pays.', icon: '🔁', progress: count((c) => c.comebacks, 1) },
-  { id: 'full-crew', name: 'Full Crew', how: 'Finish every step of a ritual in one day.', icon: '🤝', progress: count((c) => c.rituals, 1) },
-  { id: 'early-bird', name: 'Early Bird', how: 'Tend ten habits before 8 in the morning.', icon: '🌅', progress: count((c) => c.early, 10) },
-  { id: 'night-owl', name: 'Night Owl', how: 'Tend ten habits after 10 at night.', icon: '🦉', progress: count((c) => c.late, 10) },
-  { id: 'chain-5', name: 'Combo Fiend', how: 'Land a five job combo.', icon: '⚡', progress: count((c) => c.bestCombo, 5) },
-  { id: 'seven-sweeps', name: 'Seven Sweeps', how: 'Clear the whole board on seven days.', icon: '✨', progress: count((c) => c.sweeps, 7) },
-  { id: 'bounty-10', name: 'Sharpshooter', how: 'Claim ten bounties.', icon: '🏹', progress: count((c) => c.bounties, 10) },
-  { id: 'loot-10', name: 'Loot Goblin', how: 'Find ten loot drops.', icon: '💰', progress: count((c) => c.loot, 10) },
-  { id: 'full-map', name: 'Full Map', how: 'Tend every area in a single day (three or more areas).', icon: '🗺️', progress: count((c) => c.fullMapDays, 1) },
+  { id: 'first-job', name: 'First Job', title: 'Rookie', how: 'Tend your very first habit.', icon: '🏁', progress: count((c) => c.jobs, 1) },
+  { id: 'clean-sweep', name: 'Clean Sweep', title: 'Neat Freak', how: 'Clear every job on the board in one day.', icon: '🧹', progress: count((c) => c.sweeps, 1) },
+  { id: 'chain-3', name: 'Chain Reaction', title: 'Chain Starter', how: 'Tend three jobs back to back for a combo.', icon: '💥', progress: count((c) => c.bestCombo, 3) },
+  { id: 'bounty-1', name: 'Bounty Hunter', title: 'Bounty Hunter', how: "Claim a day's bounty.", icon: '🎯', progress: count((c) => c.bounties, 1) },
+  { id: 'loot-1', name: 'Lucky Find', title: 'Lucky', how: 'Find your first loot drop.', icon: '🎁', progress: count((c) => c.loot, 1) },
+  { id: 'comeback', name: 'Comeback Kid', title: 'Comeback Kid', how: 'Come back after a few days away. It pays.', icon: '🔁', progress: count((c) => c.comebacks, 1) },
+  { id: 'full-crew', name: 'Full Crew', title: 'Ritualist', how: 'Finish every step of a ritual in one day.', icon: '🤝', progress: count((c) => c.rituals, 1) },
+  { id: 'heist-1', name: 'Mastermind', title: 'Mastermind', how: 'Pull off a weekly heist, every stage.', icon: '🕶️', progress: count((c) => c.heists, 1) },
+  { id: 'early-bird', name: 'Early Bird', title: 'Early Riser', how: 'Tend ten habits before 8 in the morning.', icon: '🌅', progress: count((c) => c.early, 10) },
+  { id: 'night-owl', name: 'Night Owl', title: 'Night Owl', how: 'Tend ten habits after 10 at night.', icon: '🦉', progress: count((c) => c.late, 10) },
+  { id: 'chain-5', name: 'Combo Fiend', title: 'Combo Fiend', how: 'Land a five job combo.', icon: '⚡', progress: count((c) => c.bestCombo, 5) },
+  { id: 'seven-sweeps', name: 'Seven Sweeps', title: 'Clean Machine', how: 'Clear the whole board on seven days.', icon: '✨', progress: count((c) => c.sweeps, 7) },
+  { id: 'bounty-10', name: 'Sharpshooter', title: 'Sharpshooter', how: 'Claim ten bounties.', icon: '🏹', progress: count((c) => c.bounties, 10) },
+  { id: 'loot-10', name: 'Loot Goblin', title: 'Loot Goblin', how: 'Find ten loot drops.', icon: '💰', progress: count((c) => c.loot, 10) },
+  { id: 'heist-4', name: 'Crew Legend', title: 'Kingpin', how: 'Pull off four weekly heists.', icon: '💼', progress: count((c) => c.heists, 4) },
+  { id: 'full-map', name: 'Full Map', title: 'Explorer', how: 'Tend every area in a single day (three or more areas).', icon: '🗺️', progress: count((c) => c.fullMapDays, 1) },
   {
     id: 'laying-low',
     name: 'Laying Low',
+    title: 'Low Profile',
     how: 'Go seven days without a tug.',
     icon: '😎',
     progress: count((c) => c.longestLowStretch ?? 0, 7),
@@ -83,6 +91,7 @@ export const TROPHIES: Trophy[] = [
   {
     id: 'well-rounded',
     name: 'Well Rounded',
+    title: 'All-Rounder',
     how: 'Get every stat to level 3 (two or more areas).',
     icon: '⚖️',
     progress: (c) => ({
@@ -90,9 +99,9 @@ export const TROPHIES: Trophy[] = [
       goal: Math.max(2, c.statLevels.length),
     }),
   },
-  { id: 'double-digits', name: 'Double Digits', how: 'Reach level 10.', icon: '🔟', progress: count((c) => c.level, 10) },
-  { id: 'century', name: 'Century', how: 'Tend 100 habits.', icon: '💯', progress: count((c) => c.jobs, 100) },
-  { id: 'five-hundred', name: 'Five Hundred Club', how: 'Tend 500 habits.', icon: '🏆', progress: count((c) => c.jobs, 500) },
+  { id: 'double-digits', name: 'Double Digits', title: 'Veteran', how: 'Reach level 10.', icon: '🔟', progress: count((c) => c.level, 10) },
+  { id: 'century', name: 'Century', title: 'Centurion', how: 'Tend 100 habits.', icon: '💯', progress: count((c) => c.jobs, 100) },
+  { id: 'five-hundred', name: 'Five Hundred Club', title: 'Unstoppable', how: 'Tend 500 habits.', icon: '🏆', progress: count((c) => c.jobs, 500) },
 ];
 
 /** Whether a trophy can be won with this setup at all. Laying Low needs tugs to

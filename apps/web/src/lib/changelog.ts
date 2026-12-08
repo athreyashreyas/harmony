@@ -21,13 +21,33 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.7.0',
+    date: '2026-12-08',
+    major: true,
+    title: 'Open World: heists, a phone and a card to show off',
+    notes: [
+      'A weekly heist. Every Sunday a big job is planned around the habits you already have, in four stages that each pay, with a vault of XP at the end. The same real habits, seen as a week: a quiet Monday can be made up on Thursday.',
+      'A twist on every day in the city: rush hour, the night shift, Payday and lucky streets each reward showing up in their own way, and every week deals a different order.',
+      'Your phone. Characters text you about your actual day: Dispatch, Rico who plans the heist, Coach Dee, and Future You, who quotes the reason you gave for an area back to you.',
+      'Levels now unlock things. Every new rank brings a paint job for your player card, and every trophy a title to wear under your name, with two new trophies for heists.',
+      'Stats have more names to them: running grows Stamina, yoga Bendiness, sport Agility, and each kind of area has a few to choose from. Tap any stat on your player card to rename it.',
+      'Fairer to what you have already earned: adding a habit later in the day no longer takes back a clean sweep or a bounty you claimed, and archiving one mid-week leaves the heist exactly where it was.',
+    ],
+    howTo: [
+      'In Open World, the heist sits under your player card on Home.',
+      'Tap the phone on the player card to read your texts.',
+      'Tap the player card, then Style, to wear a paint job or a title. Tap a stat under Becoming to rename it.',
+    ],
+    art: ['heist', 'phone', 'style'],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-08',
     major: true,
     title: 'Open World: your life is the game',
     notes: [
-      'A new couple of themes, Golden Hour and Neon Nights, that change how Harmony behaves as well as how it looks. Your real life becomes the game. Go and do the thing, tick it, and the reward lands that second: +2 Buffness, +10 XP, right off the card you tapped. There is nothing to play on screen. Every point is something you actually did.',
-      'Your areas become stats with game names where they fit (Buffness, Heft, Big Brain, Bag, Rizz and more), your habits become jobs, and XP climbs you through ranks from New in Town to Main Character. Your player card keeps each stat beside the reason you gave for that area, so levelling up means becoming who you said you wanted to be.',
+      'A new couple of themes, Golden Hour and Neon Nights, that change how Harmony behaves as well as how it looks. Your real life becomes the game. Go and do the thing, tick it, and the reward lands that second: +1 Big Brain, +10 XP, right off the card you tapped. There is nothing to play on screen. Every point is something you actually did.',
+      'Your areas become stats with game names where they fit (Big Brain, Heft, Bag, Rizz, Squad and more), your habits become jobs, and XP climbs you through ranks from New in Town to Main Character. Your player card keeps each stat beside the reason you gave for that area, so levelling up means becoming who you said you wanted to be.',
       'On top of every tick: combos for habits done back to back, a daily bounty that pays double, loot that drops now and then, a clean sweep bonus for clearing the day, a rested bonus for coming back, heat when a tug happens, and nineteen trophies to collect. The Bloom becomes a radar, and reminders speak the same language.',
       'It is all worked out from what you have already logged, so your history counts from the first day. A missed day never costs a thing, and XP only goes up. A short tour shows you around the first time.',
       'Prefer things calm? Nothing changes unless you pick one of the two. Calm themes now have Little wins too: a soft +1 for the area as you tick, off unless you turn it on.',

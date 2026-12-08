@@ -5,7 +5,7 @@
 //
 // Each section may name one illustration, drawn by GuideScreen's GuideArt.
 
-export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar';
+export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar' | 'heist' | 'phone' | 'style';
 
 export interface GuideSection {
   id: string;
@@ -203,7 +203,7 @@ export const GUIDE: GuideSection[] = [
     title: 'XP, levels and stats',
     summary: 'What a tick earns, and how each area levels up as a stat.',
     body: [
-      'Every habit you tick pays 10 XP and raises the stat for its area. A core area counts double, so a tick there is +2. Harmony gives a stat a game name when your area suggests one: a fitness area grows Buffness, strength training grows Heft, reading grows Big Brain, money grows your Bag. Anything else keeps your own word for it.',
+      'Every habit you tick pays 10 XP and raises the stat for its area. A core area counts double, so a tick there is +2. Harmony gives a stat a game name when your area suggests one: reading grows Big Brain, a run grows Stamina, yoga grows Bendiness, money grows your Bag, friends grow your Squad. Anything else keeps your own word for it, and you can rename any stat from your player card.',
       'XP fills your level, and levels climb through ranks from New in Town to Main Character. XP never goes down for a missed day. Untick something by mistake and only what that tick earned comes back off.',
     ],
     art: 'statpop',
@@ -217,6 +217,26 @@ export const GUIDE: GuideSection[] = [
       'Clear every job on the day for a clean sweep and 50 XP, and finish every step of a ritual in a day for 25 more. Combos and loot only come from ticks made on the day itself, so filling in the Log afterwards still counts, just without those two.',
     ],
     art: 'loot',
+  },
+  {
+    id: 'open-world-heist',
+    title: 'The weekly heist and city events',
+    summary: 'One big job a week, and a twist on every day.',
+    body: [
+      'Each Sunday a heist is planned around the habits you already have: a share of the week\'s jobs, in four stages. Every habit you tick moves it on, filled in later or not, and each stage pays, with the big score at the end. A habit added mid-week joins next week\'s plan, and one archived mid-week still counts until Saturday, so adding or archiving a habit never moves the goal.',
+      'Every day the city has an event. Rush hour pays extra for habits done early, the night shift for ones done in the evening, Payday tops up your first habit of the day, and lucky streets drop loot twice as often. Events only catch habits ticked on the day itself. Your player card shows today\'s.',
+    ],
+    art: 'heist',
+  },
+  {
+    id: 'open-world-phone',
+    title: 'Your phone, paint jobs and titles',
+    summary: 'Texts about your real day, and a card that shows how far you have come.',
+    body: [
+      'Tap the phone on your player card for texts from the city: Dispatch with the day\'s event and bounty, Rico with the heist, Coach Dee on your week, and Future You, who quotes the reason you gave for an area back to you. Every text is written from what you actually did.',
+      'Every new rank unlocks a paint job for your card, and every trophy a title to wear under your name. Pick them under Style on the player card. To call a stat something else, tap its name under Becoming: the points stay exactly where they are.',
+    ],
+    art: 'phone',
   },
   {
     id: 'open-world-heat',

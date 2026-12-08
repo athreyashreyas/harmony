@@ -154,7 +154,7 @@ async function sendHabitReminders(env: Env, user: UserProfile, now: Date, bundle
   // In Open World the same reminder speaks the game's language, and the day's
   // bounty (picked the same way the app picks it) says so.
   const play = isPlayTheme(bundle.theme);
-  const bountyId = play ? bountyForDay(bundle.habits, today) : null;
+  const bountyId = play ? bountyForDay(bundle.habits, today, (h) => localDateISO(new Date(h.createdAt), tz)) : null;
 
   // Send them together, so one habit's send can't delay another's.
   await Promise.allSettled(

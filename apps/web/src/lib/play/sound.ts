@@ -130,6 +130,24 @@ export const sfx = {
       { f: 990, t: 0.22, d: 0.22, wave: 'sawtooth', gain: 0.18, to: 740 },
     ]);
   },
+  /** A heist stage reached: a quick two-step, higher each stage. */
+  heistStage(stage = 1): void {
+    const lift = Math.pow(2, Math.min(stage - 1, 4) / 12);
+    play([
+      { f: E5 * lift, t: 0, d: 0.08, wave: 'square', gain: 0.22 },
+      { f: A5 * lift, t: 0.08, d: 0.08, wave: 'square', gain: 0.22 },
+      { f: E6 * lift, t: 0.16, d: 0.22, wave: 'triangle', gain: 0.35 },
+    ]);
+  },
+  /** The heist pulled off: the vault swings open over a low boom. */
+  score(): void {
+    play([
+      { f: 60, t: 0, d: 0.5, wave: 'sine', gain: 0.9, to: 35 },
+      ...[G5, B5, E6, G6, B6].map((f, i) => ({ f, t: 0.12 + i * 0.06, d: 0.18, wave: 'triangle' as Wave, gain: 0.32 })),
+      { f: E6, t: 0.5, d: 0.7, wave: 'sawtooth', gain: 0.14 },
+      { f: B6, t: 0.5, d: 0.7, wave: 'triangle', gain: 0.24 },
+    ]);
+  },
   /** A job untapped: a soft step down. */
   undo(): void {
     play([{ f: 420, t: 0, d: 0.14, wave: 'sine', gain: 0.35, to: 260 }]);

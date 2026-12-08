@@ -51,11 +51,15 @@ export function pickBountyId(candidates: Habit[], dateISO: string): string | nul
   return best;
 }
 
-export function bountyForDay(habits: Habit[], dateISO: string): string | null {
-  return pickBountyId(
-    habits.filter((h) => canCarryBounty(h, dateISO)),
-    dateISO,
-  );
+/** The day's bounty, drawn the way the app draws it: from habits made before
+ *  the day, so one added later can never take a bounty already paid. Only
+ *  when every candidate is new (someone's first day) are the new ones used.
+ *  `madeOn` gives a habit's creation day in the person's own timezone; leave
+ *  it out to draw from every habit. */
+export function bountyForDay(habits: Habit[], dateISO: string, madeOn?: (habit: Habit) => string): string | null {
+  const candidates = habits.filter((h) => canCarryBounty(h, dateISO));
+  const settled = madeOn ? candidates.filter((h) => madeOn(h) < dateISO) : candidates;
+  return pickBountyId(settled.length > 0 ? settled : candidates, dateISO);
 }
 
 // ── The game voice for notifications ─────────────────────────────────────────

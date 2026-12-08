@@ -143,3 +143,16 @@
   #root.pw-shake-1, #root.pw-shake-2 { animation: none !important; }
   .pw-float-line { animation-duration: 1.4s; }
 }
+
+/* The top paint jobs shimmer: the gradient drifts slowly across the card. */
+.pw-paint-shimmer {
+  background-size: 260% 260% !important;
+  animation: pw-paint-drift 9s ease-in-out infinite alternate;
+}
+@keyframes pw-paint-drift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-paint-shimmer { animation: none; }
+}

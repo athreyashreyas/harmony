@@ -12,11 +12,14 @@ export default function BottomSheet({
   open,
   onClose,
   title,
+  label,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** The sheet's name for screen readers when it shows no visible title. */
+  label?: string;
   children: ReactNode;
 }) {
   const dragControls = useDragControls();
@@ -49,7 +52,7 @@ export default function BottomSheet({
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-label={title}
+            aria-label={title ?? label}
             tabIndex={-1}
             className="scroll-ios relative flex flex-col rounded-t-sheet bg-parchment-surface shadow-sheet"
             // Lift above the keyboard, and cap the height to the room left

@@ -30,6 +30,12 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
       return <HeatArt />;
     case 'radar':
       return <RadarArt />;
+    case 'heist':
+      return <HeistArt />;
+    case 'phone':
+      return <PhoneArt />;
+    case 'style':
+      return <StyleArt />;
     case 'bloom':
       return (
         <svg viewBox="0 0 120 120" className="h-28 w-28" aria-hidden="true">
@@ -473,12 +479,12 @@ function StatPopArt() {
     <div className="relative w-full max-w-[240px] pt-12">
       <motion.span
         className="absolute left-3 top-0 text-2xl leading-none"
-        style={{ fontFamily: PW_DISPLAY_FONT, color: '#D64B5A' }}
+        style={{ fontFamily: PW_DISPLAY_FONT, color: '#5B6FD6' }}
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5 }}
       >
-        +2 Buffness
+        +1 Big Brain
       </motion.span>
       <motion.span
         className="absolute left-3 top-7 text-sm leading-none"
@@ -491,12 +497,12 @@ function StatPopArt() {
       </motion.span>
       <div
         className="flex items-center gap-3 rounded-card bg-parchment-surface py-3 pl-3 pr-4 shadow-card"
-        style={{ borderLeft: '3px solid #9E343C' }}
+        style={{ borderLeft: '3px solid #404780' }}
       >
-        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full" style={{ backgroundColor: '#9E343C' }}>
+        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full" style={{ backgroundColor: '#404780' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
         </span>
-        <span className="flex-1 text-sm text-ink-faint line-through">Gym session</span>
+        <span className="flex-1 text-sm text-ink-faint line-through">Read ten pages</span>
       </div>
     </div>
   );
@@ -613,5 +619,108 @@ function RadarArt() {
       <text x={cx} y={cy - 3} textAnchor="middle" fontFamily={PW_DISPLAY_FONT} fontSize="6" fill="var(--ink-faint)">LV</text>
       <text x={cx} y={cy + 7} textAnchor="middle" fontFamily={PW_DISPLAY_FONT} fontSize="11" fill="var(--accent-base)">7</text>
     </svg>
+  );
+}
+
+const HEIST_GROUND = 'linear-gradient(118deg, #160c28 0%, #34174d 58%, #1d1035 100%)';
+
+function HeistArt() {
+  usePlayType();
+  const pips = [25, 50, 75, 100];
+  return (
+    <div className="w-full max-w-[240px] rounded-[14px] px-3 pb-3 pt-2.5 text-white shadow-lift" style={{ background: HEIST_GROUND }}>
+      <div className="flex items-baseline justify-between text-[9px] tracking-[0.18em]" style={{ fontFamily: PW_DISPLAY_FONT }}>
+        <span style={{ color: PW_GOLD }}>WEEKLY HEIST</span>
+        <span className="opacity-60">3 DAYS LEFT</span>
+      </div>
+      <div className="flex items-baseline justify-between" style={{ fontFamily: PW_DISPLAY_FONT }}>
+        <span className="text-lg leading-tight">The Sunrise Job</span>
+        <span className="text-sm">
+          8<span className="opacity-50">/13</span>
+        </span>
+      </div>
+      <div className="relative mt-2 h-4">
+        <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/15" />
+        <motion.span
+          className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full"
+          style={{ background: `linear-gradient(90deg, #ff8a3d, ${PW_GOLD})` }}
+          initial={{ width: '30%' }}
+          animate={{ width: '62%' }}
+          transition={{ duration: 1.2, repeat: Infinity, repeatType: 'reverse', repeatDelay: 1.2 }}
+        />
+        {pips.map((p, i) => (
+          <span
+            key={p}
+            className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{ left: `${p}%`, background: i < 2 ? PW_GOLD : '#2a1840', boxShadow: i < 2 ? 'none' : 'inset 0 0 0 1.5px rgb(255 255 255 / 0.3)' }}
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex gap-1 whitespace-nowrap text-[10px] font-semibold">
+        <span className="rounded-full bg-white/15 px-1.5 py-0.5">🌅 Rush hour</span>
+        <span className="rounded-full bg-white/15 px-1.5 py-0.5">💸 Payday</span>
+        <span className="rounded-full bg-white/15 px-1.5 py-0.5">🍀 Lucky</span>
+      </div>
+    </div>
+  );
+}
+
+function PhoneArt() {
+  usePlayType();
+  const texts = [
+    { avatar: '🕶️', name: 'Rico', tint: PW_GOLD, text: 'Gear up: done. 7 of 13 and we are halfway to the vault.' },
+    { avatar: '🔮', name: 'Future You', tint: '#B388FF', text: 'You said Reading matters because “I want to think more clearly.”' },
+  ];
+  return (
+    <div className="w-full max-w-[240px] space-y-2 rounded-[16px] p-2.5" style={{ background: 'linear-gradient(170deg, #1a1030 0%, #2a1446 100%)' }}>
+      {texts.map((t, i) => (
+        <motion.div
+          key={t.name}
+          className="flex items-start gap-2"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 + i * 0.35 }}
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs" style={{ boxShadow: `inset 0 0 0 1.5px ${t.tint}` }}>
+            {t.avatar}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold" style={{ color: t.tint }}>
+              {t.name}
+            </span>
+            <span className="block rounded-xl rounded-tl-sm bg-white/10 px-2 py-1 text-[10px] leading-snug text-white/95">{t.text}</span>
+          </span>
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+function StyleArt() {
+  usePlayType();
+  const paints = [
+    ['Chrome', 'linear-gradient(118deg, #20242d 0%, #5d6679 36%, #2a2f39 60%, #79839a 100%)', true],
+    ['Gold Rush', 'linear-gradient(118deg, #4a2c00 0%, #9a6a08 42%, #5e3b00 68%, #a8780f 100%)', true],
+    ['Holo', 'linear-gradient(118deg, #4b1d8f, #12607f, #8f1d6b)', false],
+  ] as const;
+  return (
+    <div className="flex w-full max-w-[240px] flex-col items-center gap-2.5">
+      <div className="grid w-full grid-cols-3 gap-1.5">
+        {paints.map(([name, ground, open]) => (
+          <span
+            key={name}
+            className="rounded-lg px-1.5 py-2 text-center text-[10px] leading-none text-white"
+            style={{ background: ground, opacity: open ? 1 : 0.45, fontFamily: PW_DISPLAY_FONT }}
+          >
+            {open ? name : `🔒 ${name}`}
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-1.5 text-[10px] font-medium">
+        <span className="rounded-full bg-accent-base px-2 py-1 text-on-accent">Night Owl</span>
+        <span className="rounded-full bg-parchment-surface px-2 py-1 text-ink-strong shadow-card">Mastermind</span>
+        <span className="rounded-full bg-parchment-raised px-2 py-1 text-ink-faint">🔒 Kingpin</span>
+      </div>
+    </div>
   );
 }

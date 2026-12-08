@@ -7,7 +7,7 @@ interface LogsState {
   logs: Log[];
   loadedFor: string | null;
   load: (userId: string) => Promise<void>;
-  toggle: (habit: Habit, dateISO?: string) => Promise<void>;
+  toggle: (habit: Habit, dateISO?: string, at?: number) => Promise<void>;
   setNote: (habit: Habit, note: string, dateISO?: string) => Promise<void>;
 }
 
@@ -22,7 +22,7 @@ export const useLogs = create<LogsState>((set, get) => ({
     const logs = await recentLogsForUser(userId);
     set({ logs, loadedFor: userId });
   },
-  toggle: async (habit, dateISO = todayISO()) => {
+  toggle: async (habit, dateISO = todayISO(), at = Date.now()) => {
     const existing = get().logs.find((l) => l.habitId === habit.id && l.date === dateISO);
 
     // Optimistic update first, under an id the write will reuse.
@@ -36,13 +36,13 @@ export const useLogs = create<LogsState>((set, get) => ({
         habitId: habit.id,
         areaId: habit.areaId,
         date: dateISO,
-        loggedAt: Date.now(),
+        loggedAt: at,
         note: null,
       };
       set({ logs: [...get().logs, optimistic] });
     }
 
-    const result = await toggleLogInDb(habit, dateISO, optimisticId);
+    const result = await toggleLogInDb(habit, dateISO, optimisticId, at);
 
     // Reconcile only when the write actually disagreed with the guess, which
     // happens if Dexie's view of the day differed (a rapid double tap, or a

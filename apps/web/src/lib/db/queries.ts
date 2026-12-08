@@ -75,6 +75,9 @@ export async function toggleLog(
   // that lands in Dexie is the row already on screen, so the store has nothing
   // to correct afterwards and the list never re-renders a second time.
   newId: string = crypto.randomUUID(),
+  // When the tap happened. The reward popup is worked out from this same
+  // instant, so the log it saves is judged exactly as the popup promised.
+  at: number = Date.now(),
 ): Promise<Log | null> {
   // Run the check-and-set inside a transaction. Dexie serialises transactions
   // with overlapping scope, so a rapid double-tap can't have both taps read
@@ -93,7 +96,7 @@ export async function toggleLog(
       habitId: habit.id,
       areaId: habit.areaId,
       date: dateISO,
-      loggedAt: Date.now(),
+      loggedAt: at,
       note: null,
     };
     await db.logs.put(log);

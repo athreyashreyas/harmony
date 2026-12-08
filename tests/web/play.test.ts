@@ -8,9 +8,11 @@ import {
   playDriftText,
   playReminderText,
   playSummaryText,
+  isHabitDueOn,
   stableHash,
+  todayISO,
 } from '@harmony/shared';
-import { computePlay, liveCombo } from '../../apps/web/src/lib/play/engine';
+import { computePlay, dueInWeek, liveCombo } from '../../apps/web/src/lib/play/engine';
 import {
   COMBO_WINDOW_MS,
   LOOT_CHANCE,
@@ -23,8 +25,19 @@ import {
   xpToNext,
 } from '../../apps/web/src/lib/play/rules';
 import { rewardForTick, rewardForTug, xpLostByUntick } from '../../apps/web/src/lib/play/reward';
+import { cityEventOn } from '../../apps/web/src/lib/play/events';
+import {
+  HEIST_TOTAL_XP,
+  heistGoal,
+  heistNext,
+  heistPayAt,
+  heistThresholds,
+  nextHeistDay,
+} from '../../apps/web/src/lib/play/heist';
 import { mergeLogs } from '../../apps/web/src/lib/play/history';
-import { statNamesFor, suggestStatName } from '../../apps/web/src/lib/play/statNames';
+import { phoneTexts } from '../../apps/web/src/lib/play/phone';
+import { PAINT_JOBS, paintUnlockedBetween, wornPaint, wornTitle } from '../../apps/web/src/lib/play/unlocks';
+import { cleanStatName, statNamesFor, statOptions, suggestStatName } from '../../apps/web/src/lib/play/statNames';
 import { TROPHIES, earnedTrophies, trophyInPlay } from '../../apps/web/src/lib/play/trophies';
 import { PLAY_PAIRS, THEMES, isPlayChoice } from '../../apps/web/src/lib/theme/themes';
 import { makeArea, makeHabit, makeLog } from '../fixtures';
@@ -103,15 +116,35 @@ describe('stat names', () => {
     }
   });
 
-  it('falls back to the area name, exactly as written, when nothing fits or a name is taken', () => {
+  it('gives each kind of area its own stat, and the area name when nothing fits', () => {
     const names = statNamesFor([
       makeArea({ id: 'x', name: 'Gym', order: 0 }),
       makeArea({ id: 'y', name: 'Running', order: 1 }),
-      makeArea({ id: 'z', name: 'Zorbing', order: 2 }),
+      makeArea({ id: 'w', name: 'Yoga', order: 2 }),
+      makeArea({ id: 'v', name: 'Tennis', order: 3 }),
+      makeArea({ id: 'z', name: 'Zorbing', order: 4 }),
     ]);
-    expect(names.get('x')).toBe('Buffness');
-    expect(names.get('y')).toBe('Running');
-    expect(names.get('z')).toBe('Zorbing');
+    expect([...names.values()]).toEqual(['Buffness', 'Stamina', 'Bendiness', 'Agility', 'Zorbing']);
+  });
+
+  it('gives a second area of the same kind the next name rather than a repeat', () => {
+    const names = statNamesFor([
+      makeArea({ id: 'x', name: 'Gym', order: 0 }),
+      makeArea({ id: 'y', name: 'Fitness', order: 1 }),
+      makeArea({ id: 'z', name: 'Workout', order: 2 }),
+      makeArea({ id: 'q', name: 'Exercise', order: 3 }),
+    ]);
+    expect([...names.values()]).toEqual(['Buffness', 'Physique', 'Brawn', 'Exercise']);
+  });
+
+  it('always uses a name the person chose, and keeps suggestions clear of it', () => {
+    const areas = [makeArea({ id: 'x', name: 'Gym', order: 0 }), makeArea({ id: 'y', name: 'Fitness', order: 1 })];
+    const names = statNamesFor(areas, { y: '  Buffness ', x: '' });
+    expect(names.get('y')).toBe('Buffness');
+    expect(names.get('x')).toBe('Physique');
+    expect(cleanStatName('  Main   Character   Energy Forever  ')).toBe('Main Character Ene');
+    expect(statOptions('Reading')).toEqual(['Big Brain', 'Smarts', 'Wisdom']);
+    expect(statOptions('Zorbing')).toEqual(['Skill', 'Mastery', 'Power']);
   });
 });
 
@@ -133,9 +166,11 @@ describe('computePlay', () => {
       logs: [makeLog({ habitId: 'h-walk', areaId: 'a-body', date: '2026-03-02', loggedAt: at('2026-03-02', '12:00') })],
       today: '2026-03-02',
     });
-    const loot = [...s.awards.values()][0].lines.find((l) => l.kind === 'loot')?.xp ?? 0;
-    // One habit is also the bounty and the whole board, so: base + bounty + sweep (+ any loot).
-    expect(s.xp).toBe(XP.base + XP.bounty + XP.sweep + loot);
+    const award = [...s.awards.values()][0];
+    // One habit is also the bounty and the whole board, so base, bounty and the
+    // sweep, plus whatever the day's luck and the week's heist added.
+    expect(award.lines.map((l) => l.kind).slice(0, 2)).toEqual(['base', 'bounty']);
+    expect(s.xp).toBe(award.xp + XP.sweep);
     expect(s.today.swept).toBe(true);
     expect(s.today.bountyDone).toBe(true);
     expect(s.trophies).toContain('first-job');
@@ -345,15 +380,16 @@ describe('rewardForTick', () => {
   it('reports a level up when the tick crosses one', () => {
     // One daily habit, so every day it is the whole board and the bounty. A
     // day backfilled the morning after earns 10 + 10 bounty + 50 sweep = 70,
-    // with no combo or loot (those need the tick on the day). The next day's
-    // live tick earns at least the same 70, carrying 70 XP past level 2's 100.
+    // with no combo, loot or city event (those need the tick on the day), plus
+    // the heist's first stage. The next day's live tick earns at least the
+    // same, carrying the total past level 2's 100.
     const solo = makeHabit({ id: 'solo', areaId: 'a-body' });
     const logs = [makeLog({ habitId: 'solo', areaId: 'a-body', date: '2026-03-01', loggedAt: at('2026-03-02', '07:00') })];
     const r = rewardForTick({ areas: [area], habits: [solo], logs }, solo, at('2026-03-02', '20:00'));
-    expect(r.before.xp).toBe(70);
+    expect(r.before.xp).toBe(70 + XP.heistStage);
     expect(r.before.level).toBe(1);
-    expect(r.after.xp).toBeGreaterThanOrEqual(140);
-    expect(r.levelUp).toEqual({ from: 1, to: 2, newRank: null });
+    expect(r.after.xp).toBeGreaterThanOrEqual(2 * (70 + XP.heistStage));
+    expect(r.levelUp).toEqual({ from: 1, to: 2, newRank: null, paint: null });
   });
 
   it('says nothing about a level when the tick stays inside one', () => {
@@ -464,6 +500,69 @@ describe('the shared game voice', () => {
   });
 });
 
+describe('adding a habit never takes anything back', () => {
+  const day = '2026-03-04';
+  const madeOn = (h: { createdAt: number }) => todayISO(new Date(h.createdAt));
+  /** An id whose bounty draw beats `claimed`, so a draw that let it in would
+   *  move the bounty to it. */
+  const idBeating = (claimed: string) => {
+    for (let i = 0; ; i++) {
+      const id = `late-${i}`;
+      if (stableHash(`bounty:${day}:${id}`) < stableHash(`bounty:${day}:${claimed}`)) return id;
+    }
+  };
+
+  it('keeps a clean sweep when a habit is added after the board was cleared', () => {
+    const h1 = makeHabit({ id: 'sw1', areaId: 'a-body' });
+    const logs = [makeLog({ habitId: 'sw1', areaId: 'a-body', date: day, loggedAt: at(day, '09:00') })];
+    const before = computePlay({ areas: [area], habits: [h1], logs, today: day });
+    expect(before.today.swept).toBe(true);
+    const later = makeHabit({ id: 'sw2', areaId: 'a-body', createdAt: at(day, '10:00'), startDate: day });
+    const after = computePlay({ areas: [area], habits: [h1, later], logs, today: day });
+    expect(after.today.swept).toBe(true);
+    expect(after.xp).toBe(before.xp);
+    // Ticking the new one too keeps it, and a habit that was already there
+    // but left undone still means the board was not cleared.
+    const both = [...logs, makeLog({ habitId: 'sw2', areaId: 'a-body', date: day, loggedAt: at(day, '11:00') })];
+    expect(computePlay({ areas: [area], habits: [h1, later], logs: both, today: day }).today.swept).toBe(true);
+    const early = makeHabit({ id: 'sw3', areaId: 'a-body', createdAt: at(day, '08:00'), startDate: day });
+    expect(computePlay({ areas: [area], habits: [h1, early], logs, today: day }).today.swept).toBe(false);
+  });
+
+  it('never hands a claimed bounty to a habit added later that day', () => {
+    const olds = ['bo1', 'bo2', 'bo3'].map((id) => makeHabit({ id, areaId: 'a-body' }));
+    const claimed = computePlay({ areas: [area], habits: olds, logs: [], today: day }).today.bountyId!;
+    const logs = [makeLog({ habitId: claimed, areaId: 'a-body', date: day, loggedAt: at(day, '09:00') })];
+    const before = computePlay({ areas: [area], habits: olds, logs, today: day });
+    expect(before.today.bountyDone).toBe(true);
+    const fresh = makeHabit({ id: idBeating(claimed), areaId: 'a-body', createdAt: at(day, '10:00'), startDate: day });
+    const after = computePlay({ areas: [area], habits: [...olds, fresh], logs, today: day });
+    expect(after.today.bountyId).toBe(claimed);
+    expect(after.xp).toBe(before.xp);
+    // A habit made earlier today, before any tick, waits until tomorrow too,
+    // so the app agrees with the worker, which cannot see the day's ticks.
+    const morning = makeHabit({ id: fresh.id, areaId: 'a-body', createdAt: at(day, '07:00'), startDate: day });
+    expect(computePlay({ areas: [area], habits: [...olds, morning], logs: [], today: day }).today.bountyId).toBe(claimed);
+    // The worker draws the same way, given each habit's creation day.
+    expect(bountyForDay([...olds, fresh], day, madeOn)).toBe(claimed);
+    expect(bountyForDay([...olds, fresh], day)).toBe(fresh.id);
+  });
+
+  it('still has a bounty on a first day, fixed from the first tick', () => {
+    const first = ['fd1', 'fd2'].map((id) => makeHabit({ id, areaId: 'a-body', createdAt: at(day, '08:00'), startDate: day }));
+    const bountyId = computePlay({ areas: [area], habits: first, logs: [], today: day }).today.bountyId!;
+    expect(bountyId).not.toBeNull();
+    expect(bountyForDay(first, day, madeOn)).toBe(bountyId);
+    const logs = [makeLog({ habitId: bountyId, areaId: 'a-body', date: day, loggedAt: at(day, '09:00') })];
+    const before = computePlay({ areas: [area], habits: first, logs, today: day });
+    expect(before.today.bountyDone).toBe(true);
+    const late = makeHabit({ id: idBeating(bountyId), areaId: 'a-body', createdAt: at(day, '10:00'), startDate: day });
+    const after = computePlay({ areas: [area], habits: [...first, late], logs, today: day });
+    expect(after.today.bountyId).toBe(bountyId);
+    expect(after.xp).toBe(before.xp);
+  });
+});
+
 describe('the Open World themes', () => {
   it('are exactly the ids the worker treats as play, so app and reminders agree', () => {
     const playIds = THEMES.filter((t) => t.play).map((t) => t.id).sort();
@@ -508,5 +607,200 @@ describe('trophies in play', () => {
     expect(trophyInPlay(low, { ...base, statLevels: [1, 1], longestLowStretch: null })).toBe(false);
     expect(trophyInPlay(low, { ...base, statLevels: [1, 1], longestLowStretch: 0 })).toBe(true);
     expect(trophyInPlay(round, { ...base, statLevels: [5], longestLowStretch: null })).toBe(false);
+  });
+});
+
+describe('city events', () => {
+  const week = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
+  const dayWith = (kind: string, seed = '') => week.find((d) => cityEventOn(d, seed).kind === kind)!;
+
+  it('deals every week the same hand in its own order', () => {
+    for (const seed of ['', 'someone', 'someone-else']) {
+      const kinds = week.map((d) => cityEventOn(d, seed).kind).sort();
+      expect(kinds).toEqual(['clear', 'lucky', 'night', 'night', 'payday', 'rush', 'rush']);
+    }
+    expect(week.map((d) => cityEventOn(d, 'a').kind)).toEqual(week.map((d) => cityEventOn(d, 'a').kind));
+    for (const d of week) expect(cityEventOn(d).detail).not.toContain('—');
+  });
+
+  it('pays a timed event only for a job ticked live inside its hours', () => {
+    const date = dayWith('rush');
+    const solo = makeHabit({ id: 'ev', areaId: 'a-body' });
+    const run = (loggedAt: number) =>
+      computePlay({ areas: [area], habits: [solo], logs: [makeLog({ habitId: 'ev', areaId: 'a-body', date, loggedAt })], today: date });
+    const lines = (s: ReturnType<typeof run>) => [...s.awards.values()][0].lines.filter((l) => l.kind === 'event');
+    expect(lines(run(at(date, '07:30')))).toEqual([{ kind: 'event', xp: XP.event, event: 'rush' }]);
+    expect(lines(run(at(date, '10:00')))).toEqual([]);
+    // Filled in the next morning, before nine: not live, so no event.
+    const next = new Date(at(date, '07:30') + 86_400_000).getTime();
+    expect(lines(run(next))).toEqual([]);
+  });
+
+  it('pays Payday on the first live job of the day only', () => {
+    const date = dayWith('payday');
+    const habits = ['p1', 'p2'].map((id) => makeHabit({ id, areaId: 'a-body' }));
+    const logs = habits.map((h, i) => makeLog({ habitId: h.id, areaId: 'a-body', date, loggedAt: at(date, `1${i}:00`) }));
+    const s = computePlay({ areas: [area], habits, logs, today: date });
+    const paid = [...s.awards.values()].map((a) => a.lines.find((l) => l.kind === 'event')?.xp ?? 0);
+    expect(paid).toEqual([XP.payday, 0]);
+    expect(s.today.event.kind).toBe('payday');
+  });
+});
+
+describe('the weekly heist', () => {
+  // 2026-03-01 is a Sunday. Three daily habits plan 21 jobs, so the heist asks
+  // for 60% of them: 13, reached in stages at 4, 7, 10 and 13.
+  const crew = ['k1', 'k2', 'k3'].map((id) => makeHabit({ id, areaId: 'a-body' }));
+  const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05'];
+  const backfilled = (n: number) =>
+    days
+      .flatMap((date) => crew.map((h) => ({ date, h })))
+      .slice(0, n)
+      .map(({ date, h }) => makeLog({ habitId: h.id, areaId: 'a-body', date, loggedAt: at('2026-03-06', '12:00') }));
+
+  it('plans from the week and pays at each stage, big at the end', () => {
+    expect(heistGoal(21)).toBe(13);
+    expect(heistThresholds(13)).toEqual([4, 7, 10, 13]);
+    const s = computePlay({ areas: [area], habits: crew, logs: backfilled(13), today: '2026-03-06' });
+    expect(s.heist).toMatchObject({ week: '2026-03-01', endsOn: '2026-03-07', goal: 13, done: 13, stage: 4 });
+    const heistXp = [...s.awards.values()].flatMap((a) => a.lines).filter((l) => l.kind === 'heist');
+    expect(heistXp.map((l) => l.xp)).toEqual([XP.heistStage, XP.heistStage, XP.heistStage, XP.heistFinale]);
+    expect(heistXp.reduce((n, l) => n + l.xp, 0)).toBe(HEIST_TOTAL_XP);
+    expect(s.totals.heists).toBe(1);
+    expect(s.trophies).toContain('heist-1');
+  });
+
+  it('never moves the goal when a habit is added mid-week', () => {
+    const before = computePlay({ areas: [area], habits: crew, logs: backfilled(5), today: '2026-03-04' });
+    const added = makeHabit({ id: 'new', areaId: 'a-body', createdAt: at('2026-03-03', '09:00'), startDate: '2026-03-03' });
+    const after = computePlay({ areas: [area], habits: [...crew, added], logs: backfilled(5), today: '2026-03-04' });
+    expect(after.heist?.goal).toBe(before.heist?.goal);
+    expect(after.xp).toBeGreaterThanOrEqual(before.xp);
+  });
+
+  it('keeps heist XP already paid when a habit is archived or ended mid-week', () => {
+    // One daily habit plans 7 jobs: a goal of 4, staged at 1, 2, 3 and 4.
+    const solo = makeHabit({ id: 'solo', areaId: 'a-body' });
+    const logs = ['2026-03-01', '2026-03-02'].map((date) =>
+      makeLog({ habitId: 'solo', areaId: 'a-body', date, loggedAt: at(date, '12:00') }),
+    );
+    const before = computePlay({ areas: [area], habits: [solo], logs, today: '2026-03-03' });
+    expect(before.heist).toMatchObject({ goal: 4, stage: 2 });
+    const archived = { ...solo, archivedAt: at('2026-03-03', '08:00') };
+    const gone = computePlay({ areas: [area], habits: [], history: [archived], logs, today: '2026-03-03' });
+    expect(gone.xp).toBe(before.xp);
+    expect(gone.heist?.goal).toBe(4);
+    const ended = computePlay({ areas: [area], habits: [{ ...solo, endDate: '2026-03-02' }], logs, today: '2026-03-03' });
+    expect(ended.xp).toBe(before.xp);
+    // One archived before the week began is not planned around at all.
+    const longGone = { ...solo, archivedAt: at('2026-02-27', '08:00') };
+    expect(computePlay({ areas: [area], habits: [], history: [longGone], logs: [], today: '2026-03-03' }).heist).toBeNull();
+  });
+
+  it('counts a week\'s due days exactly as the scheduler does', () => {
+    const cadences = [
+      { kind: 'daily' },
+      { kind: 'weekdays' },
+      { kind: 'weekends' },
+      { kind: 'specific-days', days: [0, 3, 6] },
+      { kind: 'times-per-week', times: 2 },
+      { kind: 'every-n-days', n: 3 },
+      { kind: 'every-n-weeks', n: 2 },
+      { kind: 'every-n-months', n: 1 },
+    ] as const;
+    const week = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
+    for (const cadence of cadences) {
+      for (const startDate of ['2026-01-31', '2026-02-26', '2026-03-03', '2026-03-09']) {
+        const h = makeHabit({ cadence: { ...cadence } as never, startDate });
+        expect(dueInWeek(h, week)).toBe(week.filter((d) => isHabitDueOn(h, d)).length);
+      }
+    }
+  });
+
+  it('names the next payout, both stages when two land on one job', () => {
+    expect(heistNext(0, [4, 7, 10, 13])).toEqual({ at: 4, xp: XP.heistStage, name: 'Scout it' });
+    expect(heistNext(2, [1, 2, 3, 3])).toEqual({ at: 3, xp: XP.heistStage + XP.heistFinale, name: 'The score' });
+    expect(heistNext(13, [4, 7, 10, 13])).toBeNull();
+    expect(nextHeistDay('2026-03-01')).toBe('next Sunday');
+    expect(nextHeistDay('2026-03-04')).toBe('on Sunday');
+  });
+
+  it('plans no heist for a week too light to build one around', () => {
+    const weekly = makeHabit({ id: 'once', areaId: 'a-body', cadence: { kind: 'times-per-week', times: 2 } });
+    expect(computePlay({ areas: [area], habits: [weekly], logs: [], today: '2026-03-04' }).heist).toBeNull();
+    expect(heistGoal(2)).toBe(0);
+    expect(heistThresholds(3)).toEqual([1, 2, 3, 3]);
+    expect(heistPayAt(3, [1, 2, 3, 3])).toEqual({ xp: XP.heistStage + XP.heistFinale, stage: 4 });
+  });
+
+  it('shows up in the tick that reaches a stage', () => {
+    const logs = backfilled(3);
+    const r = rewardForTick({ areas: [area], habits: crew, logs }, crew[0], at('2026-03-06', '12:00'));
+    expect(r.heist).toMatchObject({ stage: 1, finale: false, done: 4, goal: 13, xp: XP.heistStage });
+    expect(r.lines.some((l) => l.kind === 'heist' && l.label === 'Heist · Scout it')).toBe(true);
+  });
+});
+
+describe('unlocks', () => {
+  it('brings a paint job with every rank', () => {
+    expect(PAINT_JOBS.map((p) => p.minLevel)).toEqual(RANKS.map((r) => r.min));
+    expect(new Set(PAINT_JOBS.map((p) => p.id)).size).toBe(PAINT_JOBS.length);
+  });
+
+  it('wears a paint job only once its level is reached', () => {
+    expect(wornPaint('gold', 7).id).toBe('stock');
+    expect(wornPaint('gold', 8).id).toBe('gold');
+    expect(wornPaint('nonsense', 50).id).toBe('stock');
+    expect(paintUnlockedBetween(2, 3)?.id).toBe('chrome');
+    expect(paintUnlockedBetween(3, 4)).toBeNull();
+    expect(paintUnlockedBetween(1, 9)?.id).toBe('gold');
+  });
+
+  it('wears a title only while its trophy is held', () => {
+    expect(wornTitle('night-owl', { trophies: ['night-owl'] })).toBe('Night Owl');
+    expect(wornTitle('night-owl', { trophies: [] })).toBeNull();
+    expect(wornTitle(null, { trophies: ['night-owl'] })).toBeNull();
+    for (const t of TROPHIES) expect(t.title.trim()).not.toBe('');
+  });
+});
+
+describe('the phone', () => {
+  const reading = makeArea({ id: 'a-read', name: 'Reading', order: 0, whySentence: 'I want to think more clearly' });
+  const fitness = makeArea({ id: 'a-fit', name: 'Fitness', order: 1, whySentence: 'To keep up with my kids.' });
+  const read = makeHabit({ id: 'ph-read', areaId: 'a-read', name: 'Read' });
+  const lift = makeHabit({ id: 'ph-lift', areaId: 'a-fit', name: 'Lift' });
+  const day = '2026-03-04';
+
+  it('writes every text from the real day, in the person’s own words', () => {
+    const logs = [
+      makeLog({ habitId: 'ph-read', areaId: 'a-read', date: '2026-03-02', loggedAt: at('2026-03-02', '12:00') }),
+      makeLog({ habitId: 'ph-read', areaId: 'a-read', date: '2026-03-03', loggedAt: at('2026-03-03', '12:00') }),
+      makeLog({ habitId: 'ph-lift', areaId: 'a-fit', date: '2026-03-03', loggedAt: at('2026-03-03', '13:00') }),
+    ];
+    const state = computePlay({ areas: [reading, fitness], habits: [read, lift], logs, today: day });
+    const texts = phoneTexts({ state, areas: [reading, fitness], bountyName: 'Read' });
+    const by = (id: string) => texts.find((t) => t.contact.id === id)!;
+    expect(by('dispatch').id).toBe(`dispatch:${day}`);
+    expect(by('dispatch').text).toContain(state.today.event.title === 'Clear skies' ? 'Clear skies' : state.today.event.detail);
+    expect(by('future').text).toContain('You said Reading matters because “I want to think more clearly”.');
+    expect(by('future').text).toContain('2 times in the last 7 days');
+    expect(by('fixer').id).toBe(`fixer:2026-03-01:${state.heist!.stage}`);
+    expect(by('coach').id).toBe(`coach:${day}:nudge`);
+    for (const t of texts) expect(t.text).not.toContain('—');
+  });
+
+  it('keeps a person’s own full stop rather than adding another', () => {
+    const state = computePlay({ areas: [fitness], habits: [lift], logs: [], today: day });
+    const future = phoneTexts({ state, areas: [fitness], bountyName: null }).find((t) => t.contact.id === 'future')!;
+    expect(future.text).toContain('because “To keep up with my kids.” One small job');
+  });
+
+  it('sends a new text when the day moves, and updates the same one otherwise', () => {
+    const before = computePlay({ areas: [reading], habits: [read], logs: [], today: day });
+    const done = [makeLog({ habitId: 'ph-read', areaId: 'a-read', date: day, loggedAt: at(day, '09:00') })];
+    const after = computePlay({ areas: [reading], habits: [read], logs: done, today: day });
+    const coach = (s: typeof before) => phoneTexts({ state: s, areas: [reading], bountyName: null }).find((t) => t.contact.id === 'coach')!;
+    expect(coach(before).id).not.toBe(coach(after).id);
+    expect(coach(after).id).toBe(`coach:${day}:swept`);
   });
 });

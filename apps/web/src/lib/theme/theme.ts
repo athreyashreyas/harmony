@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { DEFAULT_THEME_ID, getTheme, resolveThemeId, sideForTime } from './themes';
 import { isAfterDark, msUntilNextChange } from './solar';
 import { FLAGS } from '../flags';
+import { ensurePlayFont } from '../play/font';
 
 // Applying a theme is one attribute on <html>; all the colour cascades from the
 // CSS variables in styles/tokens.css. The choice is a per-device preference
@@ -65,6 +66,10 @@ export function applyTheme(id: string): void {
   // page, so skip it when nothing would change.
   if (document.documentElement.getAttribute('data-theme') === theme.id) return;
   document.documentElement.setAttribute('data-theme', theme.id);
+  // Open World's game layer (styles/play.css) is scoped to this attribute, and
+  // its display font is fetched the first time it is needed.
+  document.documentElement.toggleAttribute('data-play', theme.play === true);
+  if (theme.play) ensurePlayFont();
   // Keep the status-bar tint in step with the theme's resting background.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme.bg);

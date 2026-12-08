@@ -1,0 +1,145 @@
+/* Open World: the game layer. Everything here is scoped to :root[data-play],
+   which lib/theme sets only while an Open World theme is on, so the calm themes
+   never pay for a single rule of it.
+
+   Type: Anton for the HUD and the stamps, tall and loud like a poster. It is
+   loaded only when the game is switched on (lib/play/font.ts) and falls back
+   to the system's condensed bold, so offline it still reads right. */
+
+:root[data-play] {
+  --font-display: 'Anton', 'Impact', 'Haettenschweiler', 'Arial Narrow Bold', system-ui, sans-serif;
+}
+
+:root[data-play] body {
+  background-image: var(--play-backdrop);
+  background-repeat: no-repeat;
+}
+
+.pw-display {
+  font-family: var(--font-display, 'Anton', 'Impact', 'Arial Narrow Bold', system-ui, sans-serif);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* ── The effects layer ─────────────────────────────────────────────────────── */
+.pw-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 85;
+  overflow: hidden;
+}
+.pw-fx canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A stack of reward lines rising off the habit you just ticked. */
+.pw-float {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  transform: translate(-6px, -100%);
+  white-space: nowrap;
+}
+.pw-float-line {
+  font-family: var(--font-display, 'Anton', 'Impact', 'Arial Narrow Bold', system-ui, sans-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  animation: pw-float 1.9s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  text-shadow: 2px 2px 0 rgb(20 6 30 / 0.85);
+  -webkit-text-stroke: 0.5px rgb(20 6 30 / 0.35);
+}
+.pw-float-line.big { font-size: 30px; }
+.pw-float-line.mid { font-size: 19px; }
+.pw-float-line.small { font-size: 15px; }
+@keyframes pw-float {
+  0% { opacity: 0; transform: translateY(14px) scale(0.6); }
+  12% { opacity: 1; transform: translateY(0) scale(1.12); }
+  20% { transform: translateY(-2px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-56px) scale(1); }
+}
+
+/* The gentle version the calm themes get when Little wins is on: serif, soft,
+   in the area's own colour, and it never shouts. */
+.pw-whisper {
+  position: absolute;
+  transform: translate(-4px, -100%);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  white-space: nowrap;
+  animation: pw-whisper 1.6s ease-out both;
+}
+@keyframes pw-whisper {
+  0% { opacity: 0; transform: translate(-4px, -80%); }
+  18% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-4px, -220%); }
+}
+
+/* The undo float: a quiet grey line, no fanfare. */
+.pw-float-line.undo {
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  opacity: 0.7;
+  animation-duration: 1.2s;
+}
+
+.pw-flash { position: absolute; inset: 0; animation: pw-flash 0.6s ease-out both; }
+@keyframes pw-flash { 0% { opacity: 0.55; } 100% { opacity: 0; } }
+
+/* Heat: red and blue washing in from the edges, twice. */
+.pw-siren {
+  position: absolute;
+  inset: 0;
+  animation: pw-siren 0.5s steps(2, jump-none) 4 both;
+}
+@keyframes pw-siren {
+  0% { box-shadow: inset 60px 0 80px -40px rgb(255 40 70 / 0.65), inset -60px 0 80px -40px rgb(40 110 255 / 0.15); }
+  100% { box-shadow: inset 60px 0 80px -40px rgb(255 40 70 / 0.15), inset -60px 0 80px -40px rgb(40 110 255 / 0.65); }
+}
+
+#root.pw-shake-1 { animation: pw-shake 0.32s linear 2; }
+#root.pw-shake-2 { animation: pw-shake-hard 0.26s linear 4; }
+@keyframes pw-shake { 25% { translate: -3px 1px; } 50% { translate: 3px -1px; } 75% { translate: -1px -1px; } }
+@keyframes pw-shake-hard {
+  20% { translate: -7px 3px; rotate: -0.4deg; }
+  40% { translate: 6px -4px; rotate: 0.4deg; }
+  60% { translate: -4px 4px; }
+  80% { translate: 4px -2px; rotate: -0.2deg; }
+}
+
+/* ── HUD bits ──────────────────────────────────────────────────────────────── */
+.pw-xpbar-shine {
+  background: linear-gradient(100deg, transparent 0 35%, rgb(255 255 255 / 0.55) 50%, transparent 65% 100%);
+  background-size: 250% 100%;
+  animation: pw-shine 2.8s ease-in-out infinite;
+}
+@keyframes pw-shine { 0% { background-position: 120% 0; } 60%, 100% { background-position: -40% 0; } }
+
+.pw-pulse { animation: pw-pulse 1.4s ease-in-out infinite; }
+@keyframes pw-pulse { 50% { transform: scale(1.12); opacity: 0.75; } }
+
+/* The radar's sweep: one slow turn every four seconds. */
+.pw-sweep { transform-origin: 110px 110px; animation: pw-spin 4s linear infinite; }
+@keyframes pw-spin { to { transform: rotate(360deg); } }
+
+.pw-blip { transform-box: fill-box; transform-origin: center; animation: pw-blip 1.6s ease-in-out infinite; }
+@keyframes pw-blip { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.6; } }
+
+/* Level up: rays turning slowly behind the number. */
+.pw-rays { animation: pw-spin-slow 9s linear infinite; }
+@keyframes pw-spin-slow { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-sweep, .pw-blip, .pw-rays, .pw-pulse, .pw-xpbar-shine { animation: none !important; }
+  #root.pw-shake-1, #root.pw-shake-2 { animation: none !important; }
+  .pw-float-line { animation-duration: 1.4s; }
+}

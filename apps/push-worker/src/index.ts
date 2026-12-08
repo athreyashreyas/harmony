@@ -1,5 +1,5 @@
 import type { NudgeHistory, UserProfile } from '@harmony/shared';
-import { isHabitDueOn } from '@harmony/shared';
+import { bountyForDay, isHabitDueOn, isPlayTheme, playDriftText, playReminderText, playSummaryText } from '@harmony/shared';
 import { compose } from './templates';
 import { detectDrift } from './drift';
 import { isDriftTemplate } from './templates';
@@ -143,12 +143,18 @@ async function sendHabitReminders(env: Env, user: UserProfile, now: Date, bundle
     );
   });
 
+  // In Open World the same reminder speaks the game's language, and the day's
+  // bounty (picked the same way the app picks it) says so.
+  const play = isPlayTheme(bundle.theme);
+  const bountyId = play ? bountyForDay(bundle.habits, today) : null;
+
   // Send them together, so one habit's send can't delay another's.
   await Promise.allSettled(
     due.map(async (habit) => {
+      const seed = `${habit.id}:${today}`;
       const payload: PushPayload = {
         title: 'Harmony',
-        body: reminderText(habit.name, `${habit.id}:${today}`),
+        body: play ? playReminderText(habit.name, seed, habit.id === bountyId) : reminderText(habit.name, seed),
         url: NOTIFICATION_URL,
       };
       const delivered = await sendToAllSubscriptions(env, bundle, payload);
@@ -191,7 +197,7 @@ async function sendDailySummary(env: Env, user: UserProfile, now: Date, bundle: 
 
   const payload: PushPayload = {
     title: 'Harmony',
-    body: summaryText(unlogged),
+    body: isPlayTheme(bundle.theme) ? playSummaryText(unlogged.map((h) => h.name)) : summaryText(unlogged),
     url: NOTIFICATION_URL,
   };
   const delivered = await sendToAllSubscriptions(env, bundle, payload);
@@ -254,9 +260,14 @@ async function sendDriftNudges(env: Env, user: UserProfile, now: Date, bundle: U
     });
     if (!composed) continue;
 
+    // Open World keeps the composed template's id (so the no-repeat rules still
+    // see a drift nudge) but says it in the game's voice.
+    const text = isPlayTheme(bundle.theme)
+      ? playDriftText(candidate.area.name, candidate.daysSinceLast, `${candidate.area.id}:${localDateISO(now, user.timezone)}`)
+      : composed.text;
     const payload: PushPayload = {
       title: 'Harmony',
-      body: composed.text,
+      body: text,
       areaId: candidate.area.id,
       url: NOTIFICATION_URL,
     };
@@ -270,7 +281,7 @@ async function sendDriftNudges(env: Env, user: UserProfile, now: Date, bundle: U
       templateId: composed.templateId,
       areaId: candidate.area.id,
       habitId: null,
-      composedText: composed.text,
+      composedText: text,
       sentAt: Date.now(),
       channel: 'push',
     };

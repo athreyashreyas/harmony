@@ -1,0 +1,427 @@
+// The Open World engine. One pure function reads the whole log history and
+// says where the player stands: XP, level, rank, a stat per area, heat, today's
+// board, lifetime totals and trophies.
+//
+// Deriving everything from logs, rather than storing a score, is what makes the
+// game honest and cheap:
+//   - every device computes the same numbers from the same synced logs;
+//   - untapping a habit simply removes what it earned, with no ledger to fix;
+//   - nothing new is stored or synced, so there is no schema to migrate;
+//   - a past day fixed in the Log counts, exactly like the Bloom garden.
+//
+// Bonuses that reward being present (combos, rested, loot, early and late) only
+// apply to "live" logs, ones made on the day they are for. Filling in last
+// Tuesday from the Log still earns base XP and stats, but not a combo for having
+// tapped five old days quickly.
+
+import type { Area, Habit, Log, Ritual } from '@harmony/shared';
+import { canCarryBounty, daysBetween, isHabitDueOn, pickBountyId, safeCadence, stableHash, todayISO } from '@harmony/shared';
+import { startOfWeekISO } from '../time/dates';
+import {
+  COMBO_WINDOW_MS,
+  HEAT_MAX,
+  HEAT_WINDOW_DAYS,
+  LOOT_CHANCE,
+  LOOT_TABLE,
+  RESTED_GAP_DAYS,
+  RESTED_JOBS,
+  XP,
+  levelFromXp,
+  rankFor,
+  statLevel,
+  type Rank,
+} from './rules';
+import { statNamesFor } from './statNames';
+import { earnedTrophies, type TrophyContext, type TrophyId } from './trophies';
+
+export type AwardKind = 'base' | 'bounty' | 'combo' | 'rested' | 'loot';
+
+export interface AwardLine {
+  kind: AwardKind;
+  xp: number;
+  /** For a combo: how many jobs long the chain is at this log. */
+  chain?: number;
+}
+
+/** What one log earned, kept so a tick can show its own breakdown. */
+export interface LogAward {
+  logId: string;
+  habitId: string;
+  areaId: string;
+  date: string;
+  live: boolean;
+  lines: AwardLine[];
+  xp: number;
+  statGain: number;
+}
+
+export interface StatLine {
+  areaId: string;
+  areaName: string;
+  color: string;
+  /** The playful stat name, or the area's own name. */
+  name: string;
+  points: number;
+  level: number;
+  into: number;
+  need: number;
+}
+
+export interface PlayTotals {
+  jobs: number;
+  bounties: number;
+  loot: number;
+  lootXp: number;
+  sweeps: number;
+  bestCombo: number;
+  rituals: number;
+  daysActive: number;
+  early: number;
+  late: number;
+  comebacks: number;
+  fullMapDays: number;
+  /** Longest run of days without a tug; null when there are no tugs at all. */
+  longestLowStretch: number | null;
+}
+
+export interface TodayBoard {
+  date: string;
+  /** Today's required jobs, by habit id. */
+  jobIds: string[];
+  doneIds: string[];
+  bountyId: string | null;
+  bountyDone: boolean;
+  /** Rested jobs still to come today (0 when not rested). */
+  restedLeft: number;
+  swept: boolean;
+  /** The chain the last live log of today closed on, and when. */
+  combo: { chain: number; lastAt: number } | null;
+}
+
+export interface PlayState {
+  xp: number;
+  level: number;
+  /** XP into the current level, and what the level needs in all. */
+  into: number;
+  need: number;
+  rank: Rank;
+  nextRank: Rank | null;
+  stats: StatLine[];
+  /** Heat stars, 0 to HEAT_MAX. */
+  heat: number;
+  today: TodayBoard;
+  totals: PlayTotals;
+  trophies: TrophyId[];
+  /** What the trophies were judged on, so a locked card can show progress. */
+  trophyContext: TrophyContext;
+  awards: Map<string, LogAward>;
+}
+
+export interface PlayInput {
+  /** Active areas, in their order. */
+  areas: Area[];
+  /** Active habits. Today's board is built from these. */
+  habits: Habit[];
+  /** Every habit ever, archived included, for reading the past. Defaults to
+   *  `habits`, which is fine for everything except long-archived history. */
+  history?: Habit[];
+  logs: Log[];
+  rituals?: Ritual[];
+  /** Today's date; defaults to the device's. */
+  today?: string;
+}
+
+/** The local calendar day a timestamp falls on, matching how logs are dated. */
+function localDay(ms: number): string {
+  return todayISO(new Date(ms));
+}
+
+/** The habit as it stood on `date`: null if it had already been archived, and
+ *  otherwise un-archived, so the shared scheduler (which treats any archived
+ *  habit as never due) can judge a day before the archiving. */
+function asOf(habit: Habit, date: string): Habit | null {
+  if (habit.archivedAt == null) return habit;
+  return localDay(habit.archivedAt) > date ? { ...habit, archivedAt: null } : null;
+}
+
+export function computePlay(input: PlayInput): PlayState {
+  const today = input.today ?? todayISO();
+  const history = mergeHabits(input.history ?? input.habits, input.habits);
+  const habitById = new Map(history.map((h) => [h.id, h]));
+  const areaById = new Map(input.areas.map((a) => [a.id, a]));
+
+  // One log per habit per day, earliest kept, in date then time order. Logs for
+  // a habit that no longer exists at all still count as plain tend logs.
+  const sorted = [...input.logs].sort((a, b) =>
+    a.date === b.date ? a.loggedAt - b.loggedAt : a.date < b.date ? -1 : 1,
+  );
+  const seen = new Set<string>();
+  const tendByDate = new Map<string, Log[]>();
+  const tugLogs: Log[] = [];
+  // For flexible habits: which days of each week already had a log.
+  const flexWeeks = new Map<string, string[]>();
+  for (const log of sorted) {
+    const key = `${log.habitId}|${log.date}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const habit = habitById.get(log.habitId);
+    if (habit?.polarity === 'ease') {
+      tugLogs.push(log);
+      continue;
+    }
+    const day = tendByDate.get(log.date);
+    if (day) day.push(log);
+    else tendByDate.set(log.date, [log]);
+    const wk = `${log.habitId}|${startOfWeekISO(log.date)}`;
+    const list = flexWeeks.get(wk);
+    if (list) list.push(log.date);
+    else flexWeeks.set(wk, [log.date]);
+  }
+
+  /** The jobs a day asked for. A "times a week" habit stops being a job once
+   *  that week's quota was met on earlier days. */
+  function jobsOn(date: string, pool: Habit[]): string[] {
+    const ids: string[] = [];
+    for (const raw of pool) {
+      const h = asOf(raw, date);
+      if (!h || h.polarity === 'ease' || !isHabitDueOn(h, date)) continue;
+      const cadence = safeCadence(h.cadence);
+      if (cadence.kind === 'times-per-week') {
+        const earlier = (flexWeeks.get(`${h.id}|${startOfWeekISO(date)}`) ?? []).filter((d) => d < date).length;
+        if (earlier >= Math.max(1, cadence.times ?? 1)) continue;
+      }
+      ids.push(h.id);
+    }
+    return ids;
+  }
+
+  function bountyOn(date: string, pool: Habit[]): string | null {
+    const candidates: Habit[] = [];
+    for (const raw of pool) {
+      const h = asOf(raw, date);
+      if (h && canCarryBounty(h, date)) candidates.push(h);
+    }
+    return pickBountyId(candidates, date);
+  }
+
+  // The areas a Full Map day has to touch: active ones with a tend habit.
+  const mapAreaIds = input.areas
+    .filter((a) => input.habits.some((h) => h.areaId === a.id && h.polarity !== 'ease'))
+    .map((a) => a.id);
+
+  const rituals = (input.rituals ?? [])
+    .map((r) => r.habitIds.filter((id) => habitById.get(id) && habitById.get(id)!.polarity !== 'ease'))
+    .filter((ids) => ids.length >= 2);
+
+  const totals: PlayTotals = {
+    jobs: 0,
+    bounties: 0,
+    loot: 0,
+    lootXp: 0,
+    sweeps: 0,
+    bestCombo: 0,
+    rituals: 0,
+    daysActive: 0,
+    early: 0,
+    late: 0,
+    comebacks: 0,
+    fullMapDays: 0,
+    longestLowStretch: null,
+  };
+  const awards = new Map<string, LogAward>();
+  const statPoints = new Map<string, number>();
+  let xp = 0;
+  let prevActive: string | null = null;
+  let lastActiveBeforeToday: string | null = null;
+  let todayCombo: TodayBoard['combo'] = null;
+  let todayLive = 0;
+  let todaySwept = false;
+
+  for (const [date, dayLogs] of tendByDate) {
+    const rested = prevActive != null && daysBetween(prevActive, date) >= RESTED_GAP_DAYS;
+    if (rested) totals.comebacks++;
+    const bountyId = bountyOn(date, history);
+    let chain = 0;
+    let lastLiveAt: number | null = null;
+    let restedUsed = 0;
+    const doneHabits = new Set<string>();
+    const doneAreas = new Set<string>();
+
+    for (const log of dayLogs) {
+      const habit = habitById.get(log.habitId);
+      const areaId = habit?.areaId ?? log.areaId;
+      const live = localDay(log.loggedAt) === date;
+      const lines: AwardLine[] = [{ kind: 'base', xp: XP.base }];
+      // What matters most counts double towards its stat.
+      let statGain = areaById.get(areaId)?.importance === 'core' ? 2 : 1;
+
+      if (log.habitId === bountyId) {
+        lines.push({ kind: 'bounty', xp: XP.bounty });
+        statGain += 1;
+        totals.bounties++;
+      }
+
+      if (live) {
+        chain = lastLiveAt != null && log.loggedAt - lastLiveAt <= COMBO_WINDOW_MS ? chain + 1 : 1;
+        lastLiveAt = log.loggedAt;
+        if (chain >= 2) lines.push({ kind: 'combo', xp: Math.min(XP.comboCap, XP.comboStep * (chain - 1)), chain });
+        totals.bestCombo = Math.max(totals.bestCombo, chain);
+
+        if (rested && restedUsed < RESTED_JOBS) {
+          lines.push({ kind: 'rested', xp: XP.rested });
+          restedUsed++;
+        }
+
+        if (stableHash(`loot:${log.habitId}:${date}`) % 100 < LOOT_CHANCE) {
+          const value = LOOT_TABLE[stableHash(`loot-value:${log.habitId}:${date}`) % LOOT_TABLE.length];
+          lines.push({ kind: 'loot', xp: value });
+          totals.loot++;
+          totals.lootXp += value;
+        }
+
+        const hour = new Date(log.loggedAt).getHours();
+        if (hour < 8) totals.early++;
+        else if (hour >= 22) totals.late++;
+        if (date === today) todayLive++;
+      }
+
+      const earned = lines.reduce((sum, l) => sum + l.xp, 0);
+      xp += earned;
+      totals.jobs++;
+      statPoints.set(areaId, (statPoints.get(areaId) ?? 0) + statGain);
+      awards.set(log.id, { logId: log.id, habitId: log.habitId, areaId, date, live, lines, xp: earned, statGain });
+      doneHabits.add(log.habitId);
+      doneAreas.add(areaId);
+    }
+
+    const jobs = jobsOn(date, history);
+    if (jobs.length > 0 && jobs.every((id) => doneHabits.has(id))) {
+      totals.sweeps++;
+      xp += XP.sweep;
+      if (date === today) todaySwept = true;
+    }
+    for (const ids of rituals) {
+      if (ids.every((id) => doneHabits.has(id))) {
+        totals.rituals++;
+        xp += XP.ritual;
+      }
+    }
+    if (mapAreaIds.length >= 3 && mapAreaIds.every((id) => doneAreas.has(id))) totals.fullMapDays++;
+
+    totals.daysActive++;
+    if (date === today && lastLiveAt != null) todayCombo = { chain, lastAt: lastLiveAt };
+    if (date < today) lastActiveBeforeToday = date;
+    prevActive = date;
+  }
+
+  // Today's board, from the habits that are active now.
+  const jobIds = jobsOn(today, input.habits);
+  const todayDone = new Set((tendByDate.get(today) ?? []).map((l) => l.habitId));
+  const bountyId = bountyOn(today, input.habits);
+  const restedToday =
+    lastActiveBeforeToday != null && daysBetween(lastActiveBeforeToday, today) >= RESTED_GAP_DAYS;
+
+  // Heat: each tug in the window, weighted, fading linearly over the window.
+  let heatRaw = 0;
+  for (const log of tugLogs) {
+    const age = daysBetween(log.date, today);
+    if (age < 0 || age >= HEAT_WINDOW_DAYS) continue;
+    heatRaw += (habitById.get(log.habitId)?.tugWeight ?? 1) * (1 - age / HEAT_WINDOW_DAYS);
+  }
+  const heat = Math.min(HEAT_MAX, Math.max(0, Math.ceil(heatRaw - 1e-9)));
+
+  totals.longestLowStretch = longestTugFreeRun(history, tugLogs, today);
+
+  const names = statNamesFor(input.areas);
+  const stats: StatLine[] = [...input.areas]
+    .sort((a, b) => a.order - b.order)
+    .map((a) => {
+      const points = statPoints.get(a.id) ?? 0;
+      const lvl = statLevel(points);
+      return {
+        areaId: a.id,
+        areaName: a.name,
+        color: a.color,
+        name: names.get(a.id) ?? a.name,
+        points,
+        level: lvl.level,
+        into: lvl.into,
+        need: lvl.need,
+      };
+    });
+
+  const { level, into, need } = levelFromXp(xp);
+  const { rank, next } = rankFor(level);
+
+  const trophyContext: TrophyContext = {
+    jobs: totals.jobs,
+    sweeps: totals.sweeps,
+    bestCombo: totals.bestCombo,
+    bounties: totals.bounties,
+    loot: totals.loot,
+    early: totals.early,
+    late: totals.late,
+    comebacks: totals.comebacks,
+    rituals: totals.rituals,
+    fullMapDays: totals.fullMapDays,
+    level,
+    statLevels: stats.map((s) => s.level),
+    longestLowStretch: totals.longestLowStretch,
+  };
+  const trophies = earnedTrophies(trophyContext);
+
+  return {
+    xp,
+    level,
+    into,
+    need,
+    rank,
+    nextRank: next,
+    stats,
+    heat,
+    today: {
+      date: today,
+      jobIds,
+      doneIds: jobIds.filter((id) => todayDone.has(id)),
+      bountyId,
+      bountyDone: bountyId != null && todayDone.has(bountyId),
+      restedLeft: restedToday ? Math.max(0, RESTED_JOBS - todayLive) : 0,
+      swept: todaySwept,
+      combo: todayCombo,
+    },
+    totals,
+    trophies,
+    trophyContext,
+    awards,
+  };
+}
+
+/** The active list wins over the history copy of the same habit, since it is
+ *  the fresher read; anything only in history (archived) is kept. */
+function mergeHabits(history: Habit[], active: Habit[]): Habit[] {
+  if (history === active) return active;
+  const byId = new Map(history.map((h) => [h.id, h]));
+  for (const h of active) byId.set(h.id, h);
+  return [...byId.values()];
+}
+
+/** The longest stretch of days with no tug logged, from the day the first tug
+ *  habit was made up to today. Null when someone has no tugs. */
+function longestTugFreeRun(history: Habit[], tugLogs: Log[], today: string): number | null {
+  const tugHabits = history.filter((h) => h.polarity === 'ease');
+  if (tugHabits.length === 0) return null;
+  const start = tugHabits.map((h) => localDay(h.createdAt)).reduce((a, b) => (a < b ? a : b));
+  const dates = [...new Set(tugLogs.map((l) => l.date))].filter((d) => d >= start && d <= today).sort();
+  if (dates.length === 0) return Math.max(0, daysBetween(start, today) + 1);
+  let best = Math.max(0, daysBetween(start, dates[0]));
+  for (let i = 1; i < dates.length; i++) best = Math.max(best, daysBetween(dates[i - 1], dates[i]) - 1);
+  return Math.max(best, daysBetween(dates[dates.length - 1], today));
+}
+
+/** The combo still alive at `now`, if the last job landed inside the window. */
+export function liveCombo(state: PlayState, now: number): { chain: number; endsAt: number } | null {
+  const c = state.today.combo;
+  if (!c || c.chain < 1) return null;
+  const endsAt = c.lastAt + COMBO_WINDOW_MS;
+  return now < endsAt ? { chain: c.chain, endsAt } : null;
+}

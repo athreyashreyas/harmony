@@ -1,0 +1,180 @@
+import { useEffect, useMemo } from 'react';
+import { create } from 'zustand';
+import type { Habit, Log, Ritual } from '@harmony/shared';
+import { isoDaysAgo } from '@harmony/shared';
+import { allLogsForUser, habitsForUser } from '../db/queries';
+import { todayISO } from '../time/dates';
+import { isPlayChoice } from '../theme/themes';
+import { useTheme } from '../theme/theme';
+import { useUserData } from '../useUserData';
+import { useSettings } from '../../store/useSettings';
+import { computePlay, type PlayInput, type PlayState } from './engine';
+
+// Open World's own state: a few per-device preferences, and the slice of
+// history older than the app's live 60-day log window, which levels and
+// lifetime stats need.
+//
+// The preferences live on this device rather than the synced settings row on
+// purpose. Sound is a property of the device in your hand (the phone on silent
+// in a meeting, the tablet at home), and keeping these off the row means the
+// game needed no schema change at all. The theme, which is what turns the game
+// on, does sync, so Open World itself follows you across devices.
+
+const PREFS_KEY = 'harmony.play.prefs';
+const TOUR_KEY = 'harmony.play.tour.';
+/** Must match the window recentLogsForUser loads (lib/db/queries.ts). */
+const LIVE_WINDOW_DAYS = 60;
+
+interface PlayPrefs {
+  /** Game sounds in Open World. On by default: it is a game. */
+  sound: boolean;
+  /** The gentle "+1 Area" note on the calm themes. Off unless asked for. */
+  littleWins: boolean;
+}
+
+const DEFAULT_PREFS: PlayPrefs = { sound: true, littleWins: false };
+
+function readPrefs(): PlayPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    const parsed = JSON.parse(raw) as Partial<PlayPrefs>;
+    return {
+      sound: typeof parsed.sound === 'boolean' ? parsed.sound : DEFAULT_PREFS.sound,
+      littleWins: typeof parsed.littleWins === 'boolean' ? parsed.littleWins : DEFAULT_PREFS.littleWins,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function writePrefs(p: PlayPrefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+  } catch {
+    // ignore: private mode or full storage; the choice still holds this session
+  }
+}
+
+interface History {
+  userId: string;
+  /** Every habit, archived included. */
+  habits: Habit[];
+  /** Logs older than the live window. */
+  archive: Log[];
+}
+
+interface PlayStore extends PlayPrefs {
+  setSound: (on: boolean) => void;
+  setLittleWins: (on: boolean) => void;
+  history: History | null;
+  loadHistory: (userId: string) => Promise<void>;
+}
+
+let historyRequest = 0;
+
+export const usePlay = create<PlayStore>((set, get) => ({
+  ...readPrefs(),
+  setSound: (sound) => {
+    set({ sound });
+    writePrefs({ sound, littleWins: get().littleWins });
+  },
+  setLittleWins: (littleWins) => {
+    set({ littleWins });
+    writePrefs({ sound: get().sound, littleWins });
+  },
+  history: null,
+  loadHistory: async (userId) => {
+    // A later request supersedes an earlier one still in flight, so a quick
+    // sign-out and sign-in can never land the previous account's history.
+    const req = ++historyRequest;
+    try {
+      const [habits, logs] = await Promise.all([habitsForUser(userId), allLogsForUser(userId)]);
+      if (req !== historyRequest) return;
+      const windowStart = isoDaysAgo(LIVE_WINDOW_DAYS - 1);
+      set({ history: { userId, habits, archive: logs.filter((l) => l.date < windowStart) } });
+    } catch {
+      // The local database could not be read. Play on the live window alone
+      // rather than holding the whole game back; the next reload tries again.
+      if (req === historyRequest && get().history?.userId !== userId) {
+        set({ history: { userId, habits: [], archive: [] } });
+      }
+    }
+  },
+}));
+
+/** Whether Open World is on: judged on the chosen couple, so following the sun
+ *  between its two halves stays in the game. */
+export function usePlayMode(): boolean {
+  return useTheme((s) => isPlayChoice(s.themeId));
+}
+
+// ── The one-time tour, per account per device ───────────────────────────────
+
+export function tourSeen(userId: string): boolean {
+  try {
+    return localStorage.getItem(TOUR_KEY + userId) === '1';
+  } catch {
+    return true; // without storage we cannot remember, so do not nag every visit
+  }
+}
+
+export function markTourSeen(userId: string, seen = true): void {
+  try {
+    if (seen) localStorage.setItem(TOUR_KEY + userId, '1');
+    else localStorage.removeItem(TOUR_KEY + userId);
+  } catch {
+    // ignore
+  }
+}
+
+// ── The live game state for the signed-in player ────────────────────────────
+
+const EMPTY_RITUALS: Ritual[] = [];
+
+/** The live window merged with the older archive, live copies winning, so a
+ *  log edited today is never counted twice or read stale. */
+function mergeLogs(archive: Log[], live: Log[]): Log[] {
+  if (archive.length === 0) return live;
+  const liveIds = new Set(live.map((l) => l.id));
+  return [...archive.filter((l) => !liveIds.has(l.id)), ...live];
+}
+
+/** Everything the engine needs, or null until the user's data (and the
+ *  history older than the live window) has loaded. Waiting for the history
+ *  keeps a tick from being scored against a partial past, which could
+ *  announce a level that was already reached. */
+export function usePlayInput(enabled: boolean): PlayInput | null {
+  const { profile, areas, habits, logs, loaded } = useUserData();
+  const rituals = useSettings((s) => s.notifications?.rituals) ?? EMPTY_RITUALS;
+  const history = usePlay((s) => s.history);
+  const loadHistory = usePlay((s) => s.loadHistory);
+  const userId = profile?.id;
+
+  // Reread the archive when the game turns on, and whenever the habit list
+  // changes (an archive or a new habit changes how the past reads).
+  useEffect(() => {
+    if (enabled && userId) void loadHistory(userId);
+  }, [enabled, userId, habits, loadHistory]);
+
+  // Read each render so the board rolls over at midnight on the next one.
+  const today = todayISO();
+
+  return useMemo(() => {
+    if (!enabled || !loaded || !userId) return null;
+    const mine = history?.userId === userId ? history : null;
+    if (!mine) return null;
+    return {
+      areas,
+      habits,
+      history: mine.habits.length > 0 ? mine.habits : undefined,
+      logs: mergeLogs(mine.archive, logs),
+      rituals,
+      today,
+    };
+  }, [enabled, loaded, userId, history, areas, habits, logs, rituals, today]);
+}
+
+export function usePlayState(input: PlayInput | null): PlayState | null {
+  return useMemo(() => (input ? computePlay(input) : null), [input]);
+}

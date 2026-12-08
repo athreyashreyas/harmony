@@ -12,9 +12,19 @@ const TIME_LABEL: Record<TimeOfDay, string> = {
 
 const LONG_PRESS_MS = 500;
 
+/** What Open World adds to a card: the XP it pays, and whether it carries the
+ *  day's bounty. Absent on the calm themes, which show the card as it was. */
+export interface CardPlay {
+  xp: number;
+  bounty: boolean;
+}
+
 // Section 9.4 and 9.5. Tapping the check toggles the log (optimistic, no
 // confirmation). Tapping the rest of the card opens the nested habit view.
 // Long-pressing the card opens the note sheet for today.
+//
+// onToggle hands back where the check sits on screen, so a reward can rise off
+// the exact spot that was tapped.
 export default function HabitCard({
   habit,
   area,
@@ -22,13 +32,17 @@ export default function HabitCard({
   onToggle,
   onOpen,
   onLongPress,
+  play,
+  tourTarget,
 }: {
   habit: Habit;
   area: Area;
   done: boolean;
-  onToggle: () => void;
+  onToggle: (checkRect: DOMRect) => void;
   onOpen: () => void;
   onLongPress: () => void;
+  play?: CardPlay;
+  tourTarget?: string;
 }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasLong = useRef(false);
@@ -55,13 +69,22 @@ export default function HabitCard({
 
   return (
     <div
-      className="flex items-center gap-3 rounded-card bg-parchment-surface py-3 pl-3 pr-4 shadow-card"
+      data-tour={tourTarget}
+      className={[
+        'relative flex items-center gap-3 rounded-card bg-parchment-surface py-3 pl-3 pr-4 shadow-card',
+        play?.bounty && !done ? 'ring-2 ring-[#ffd23f]' : '',
+      ].join(' ')}
       style={{ borderLeft: `3px solid ${accent}` }}
     >
+      {play?.bounty && !done && (
+        <span className="pw-display pointer-events-none absolute -top-2 right-3 rounded-full bg-[#ffd23f] px-2 py-0.5 text-[10px] leading-none tracking-[0.1em] text-[#3a2400] shadow-card">
+          🎯 Bounty ×2
+        </span>
+      )}
       <motion.button
         type="button"
-        whileTap={{ scale: 0.9 }}
-        onClick={onToggle}
+        whileTap={{ scale: play ? 0.8 : 0.9 }}
+        onClick={(e) => onToggle(e.currentTarget.getBoundingClientRect())}
         aria-pressed={done}
         aria-label={done ? `Mark ${habit.name} not done` : `Mark ${habit.name} done`}
         className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full transition-colors"
@@ -98,7 +121,13 @@ export default function HabitCard({
           </span>
         </span>
 
-        <span className="shrink-0 text-xs text-ink-faint">{TIME_LABEL[habit.timeOfDay]}</span>
+        {play && !done ? (
+          <span className="pw-display shrink-0 rounded-full bg-accent-tint px-2 py-1 text-[12px] leading-none tracking-[0.06em] text-accent-emphasis">
+            +{play.xp} XP
+          </span>
+        ) : (
+          <span className="shrink-0 text-xs text-ink-faint">{TIME_LABEL[habit.timeOfDay]}</span>
+        )}
       </button>
     </div>
   );

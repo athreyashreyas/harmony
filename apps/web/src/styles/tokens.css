@@ -444,6 +444,95 @@
   --shadow-drag-a: 0.60;
 }
 
+/* Golden Hour: Open World by day. A sunset strip: hot pink on warm peach, plum
+   ink, with orange, violet and teal kept back for the game's HUD. The one couple
+   whose halves differ in hue on purpose: the sunset, and the neon it becomes. */
+:root[data-theme='golden-hour'] {
+  --parchment-ground: #fff0e5; --parchment-ground-rgb: 255 240 229;
+  --parchment-surface: #fff8f3; --parchment-surface-rgb: 255 248 243;
+  --parchment-raised: #ffe1d0; --parchment-raised-rgb: 255 225 208;
+  --parchment-edge: #f6c4ac; --parchment-edge-rgb: 246 196 172;
+
+  --ink-strong: #2b0f2e; --ink-strong-rgb: 43 15 46;
+  --ink-body: #4e2a4b; --ink-body-rgb: 78 42 75;
+  --ink-muted: #7b5372; --ink-muted-rgb: 123 83 114;
+  --ink-faint: #a5809a; --ink-faint-rgb: 165 128 154;
+
+  --accent-emphasis: #a3133f; --accent-emphasis-rgb: 163 19 63;
+  --accent-base: #f23d6d; --accent-base-rgb: 242 61 109;
+  --accent-soft: #f66d92; --accent-soft-rgb: 246 109 146;
+  --accent-wash: #ffd5df; --accent-wash-rgb: 255 213 223;
+  --accent-tint: #ffeaef; --accent-tint-rgb: 255 234 239;
+  --on-accent: #fff8fa; --on-accent-rgb: 255 248 250;
+
+  /* The game's own colours: the three bands of a sunset, plus teal for XP. */
+  --play-sun: #ff8a3d;
+  --play-pink: #f23d6d;
+  --play-violet: #7b2ff7;
+  --play-xp: #00a9b7;
+  --play-gold: #f5a300;
+  --play-hud-ground: linear-gradient(118deg, #ff8a3d 0%, #f23d6d 48%, #7b2ff7 100%);
+  --play-hud-ink: #ffffff;
+  --play-backdrop: radial-gradient(120% 60% at 50% -10%, rgb(255 138 61 / 0.30), transparent 60%),
+    radial-gradient(90% 50% at 100% 0%, rgb(242 61 109 / 0.18), transparent 70%);
+  --play-glow: 0 0 0 transparent;
+}
+
+/* Neon Nights: Open World after dark. Neon pink and cyan on midnight violet,
+   the strip once the sun is down. */
+:root[data-theme='neon-nights'] {
+  color-scheme: dark;
+
+  --parchment-ground: #0e0820; --parchment-ground-rgb: 14 8 32;
+  --parchment-surface: #1a1033; --parchment-surface-rgb: 26 16 51;
+  --parchment-raised: #261848; --parchment-raised-rgb: 38 24 72;
+  --parchment-edge: #3e2a66; --parchment-edge-rgb: 62 42 102;
+
+  --ink-strong: #f8f2ff; --ink-strong-rgb: 248 242 255;
+  --ink-body: #ddd2f2; --ink-body-rgb: 221 210 242;
+  --ink-muted: #c0b0e0; --ink-muted-rgb: 192 176 224;
+  --ink-faint: #9a88c2; --ink-faint-rgb: 154 136 194;
+
+  --accent-emphasis: #ff9bd0; --accent-emphasis-rgb: 255 155 208;
+  --accent-base: #ff3d9a; --accent-base-rgb: 255 61 154;
+  --accent-soft: #e02d86; --accent-soft-rgb: 224 45 134;
+  --accent-wash: #4a1545; --accent-wash-rgb: 74 21 69;
+  --accent-tint: #2c0f33; --accent-tint-rgb: 44 15 51;
+  --on-accent: #fff5fa; --on-accent-rgb: 255 245 250;
+
+  --rose-strong: #ff9ec0; --rose-strong-rgb: 255 158 192;
+  --rose-base: #e985ab; --rose-base-rgb: 233 133 171;
+  --rose-wash: #3d2140; --rose-wash-rgb: 61 33 64;
+  --sage-strong: #9fe6b4; --sage-strong-rgb: 159 230 180;
+  --sage-base: #7fd39a; --sage-base-rgb: 127 211 154;
+  --sage-wash: #1d3328; --sage-wash-rgb: 29 51 40;
+
+  --play-sun: #ff8a3d;
+  --play-pink: #ff3d9a;
+  --play-violet: #8b5cff;
+  --play-xp: #2de2e6;
+  --play-gold: #ffd23f;
+  --play-hud-ground: linear-gradient(118deg, #2a0f4d 0%, #4b1263 50%, #12224f 100%);
+  --play-hud-ink: #ffffff;
+  --play-backdrop: radial-gradient(110% 55% at 50% -12%, rgb(255 61 154 / 0.22), transparent 62%),
+    radial-gradient(80% 45% at 0% 0%, rgb(45 226 230 / 0.12), transparent 70%);
+  --play-glow: 0 0 18px rgb(255 61 154 / 0.45);
+
+  /* Elevation on dark: the card is defined by its edge, not by a shadow. */
+  --shadow-ring: var(--parchment-edge);
+  --shadow-inset: var(--parchment-raised);
+  --shadow-rgb: 0 0 0;
+  --shadow-card-a: 0.34;
+  --shadow-card-b: 0.22;
+  --shadow-lift-a: 0.55;
+  --shadow-lift-b: 0.35;
+  --shadow-sheet-a: 0.45;
+  --shadow-fab-rgb: 255 61 154;
+  --shadow-fab-a: 0.45;
+  --shadow-nav-a: 0.40;
+  --shadow-drag-a: 0.60;
+}
+
 /* ── Elevation ────────────────────────────────────────────────────────────────
    Shadows are themed, not hardcoded. A dark-brown 5%-opacity shadow is simply
    invisible on a dark ground, so dark themes define a card by its EDGE — a 1px

@@ -24,6 +24,10 @@ export interface ThemeMeta {
    *  dark answers its light partner's accent hue, so the two are the same
    *  colour idea at two times of day. */
   pairedWith: string;
+  /** Open World: choosing either half turns Harmony into a game of your real
+   *  life (levels, stats, a radar). The ids live in @harmony/shared so the push
+   *  worker agrees on which themes speak in the game's voice. */
+  play?: boolean;
 }
 
 export const THEMES: ThemeMeta[] = [
@@ -153,6 +157,29 @@ export const THEMES: ThemeMeta[] = [
     dark: true,
     pairedWith: 'eggshell',
   },
+  {
+    id: 'golden-hour',
+    name: 'Golden Hour',
+    description: 'Open World by day. A sunset strip, hot pink on peach.',
+    bg: '#FFF0E5',
+    surface: '#FFF8F3',
+    primary: '#F23D6D',
+    edge: '#F6C4AC',
+    pairedWith: 'neon-nights',
+    play: true,
+  },
+  {
+    id: 'neon-nights',
+    name: 'Neon Nights',
+    description: 'Open World after dark. Neon pink and cyan on midnight violet.',
+    bg: '#0E0820',
+    surface: '#1A1033',
+    primary: '#FF3D9A',
+    edge: '#3E2A66',
+    dark: true,
+    pairedWith: 'golden-hour',
+    play: true,
+  },
 ];
 
 /** The themes as light/dark couples, in picker order. Derived rather than
@@ -163,6 +190,16 @@ export const THEME_PAIRS: Array<{ light: ThemeMeta; dark: ThemeMeta }> = THEMES
     light,
     dark: THEMES.find((t) => t.id === light.pairedWith) as ThemeMeta,
   }));
+
+/** The calm couples, and the Open World couple, which the picker shows apart. */
+export const CALM_PAIRS = THEME_PAIRS.filter((p) => !p.light.play);
+export const PLAY_PAIRS = THEME_PAIRS.filter((p) => p.light.play);
+
+/** Whether a theme choice turns Open World on. Judged on the chosen couple, so
+ *  following the sun from Golden Hour into Neon Nights stays in the game. */
+export function isPlayChoice(id: string | null | undefined): boolean {
+  return getTheme(id).play === true;
+}
 
 /** The two halves of the couple a theme belongs to, whichever half you name. */
 export function pairFor(id: string | null | undefined): { light: ThemeMeta; dark: ThemeMeta } {

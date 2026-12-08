@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import type { Area, Habit, Ritual, TimeOfDay } from '@harmony/shared';
+import { playDriftText } from '@harmony/shared';
 import { useOpenHabit } from '../../app/openHabit';
 import TabScreen from '../../app/TabScreen';
 import AreaChip from '../../components/AreaChip/AreaChip';
@@ -19,6 +20,16 @@ import RitualPlayer from '../../components/RitualPlayer/RitualPlayer';
 import RitualSheet from '../../components/RitualSheet/RitualSheet';
 import SortMenu, { type SortOption } from '../../components/SortMenu/SortMenu';
 import TruncatedText from '../../components/TruncatedText/TruncatedText';
+import MomentStage from '../../components/play/MomentStage';
+import PlayerSheet from '../../components/play/PlayerSheet';
+import PlayHud from '../../components/play/PlayHud';
+import PlayTour from '../../components/play/PlayTour';
+import Radar from '../../components/play/Radar';
+import { celebrateTick, celebrateTug, celebrateUndo, littleWin } from '../../lib/play/celebrate';
+import { radarCaption } from '../../lib/play/copy';
+import { rewardForTick, rewardForTug, xpLostByUntick } from '../../lib/play/reward';
+import { XP } from '../../lib/play/rules';
+import { markTourSeen, tourSeen, usePlay, usePlayInput, usePlayMode, usePlayState } from '../../lib/play/usePlay';
 import { ritualHabits } from '../../lib/rituals';
 import { archiveArea, saveArea, saveHabit } from '../../lib/db/queries';
 import { createHabit } from '../../lib/domain';
@@ -39,6 +50,9 @@ interface Banner {
   text: string;
   color: string;
   areaId: string;
+  /** Kept so Open World can say the same thing in its own voice. */
+  areaName: string;
+  days: number;
 }
 
 // A stable empty array so the rituals selector doesn't return a new reference
@@ -94,6 +108,17 @@ export default function HomeScreen() {
   const rituals = useSettings((s) => s.notifications?.rituals) ?? EMPTY_RITUALS;
   const confettiEnabled = useSettings((s) => s.notifications?.confettiEnabled) ?? true;
   const [ritualEditing, setRitualEditing] = useState<Ritual | null | undefined>(undefined);
+
+  // Open World: the game reading of the same real life, on only while one of
+  // its themes is chosen. Everything is derived from logs, so switching back to
+  // a calm theme leaves nothing behind.
+  const play = usePlayMode();
+  const playInput = usePlayInput(play);
+  const playState = usePlayState(playInput);
+  const playSound = usePlay((s) => s.sound);
+  const littleWins = usePlay((s) => s.littleWins);
+  const [playerOpen, setPlayerOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [playingRitual, setPlayingRitual] = useState<Ritual | null>(null);
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -163,7 +188,14 @@ export default function HomeScreen() {
           todayISO(new Date(n.sentAt)) === today,
       );
       if (already) {
-        if (!cancelled) setBanner({ text: already.composedText, color: top.area.color, areaId: top.area.id });
+        if (!cancelled)
+          setBanner({
+            text: already.composedText,
+            color: top.area.color,
+            areaId: top.area.id,
+            areaName: top.area.name,
+            days: top.daysSinceLast,
+          });
         return;
       }
 
@@ -194,7 +226,14 @@ export default function HomeScreen() {
         composedText: composed.text,
         channel: 'in-app',
       });
-      if (!cancelled) setBanner({ text: composed.text, color: top.area.color, areaId: top.area.id });
+      if (!cancelled)
+        setBanner({
+          text: composed.text,
+          color: top.area.color,
+          areaId: top.area.id,
+          areaName: top.area.name,
+          days: top.daysSinceLast,
+        });
     })();
 
     return () => {
@@ -255,12 +294,55 @@ export default function HomeScreen() {
     userId: profile?.id,
     areas,
     activities,
-    enabled: confettiEnabled,
+    // Open World has its own celebrations; the calm confetti stands down.
+    enabled: confettiEnabled && !play,
     originRef: bloomRef,
     onCelebrate,
   });
 
   const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas]);
+
+  // Every tick and untick goes through here. The reward is worked out from the
+  // state before the log is written, so it says exactly what this tick earned,
+  // and it lands the same instant the check fills.
+  function handleToggle(habit: Habit, rect: DOMRect | null) {
+    const wasDone = doneIds.has(habit.id);
+    if (play && playInput && playState) {
+      const opts = { sound: playSound };
+      if (wasDone) celebrateUndo(habit.polarity === 'ease' ? 0 : xpLostByUntick(playState, habit.id, today), rect, opts);
+      else if (habit.polarity === 'ease') celebrateTug(rewardForTug(playInput, habit), rect, opts);
+      else celebrateTick(rewardForTick(playInput, habit), rect, opts);
+    } else if (!play && littleWins && !wasDone && habit.polarity !== 'ease') {
+      const area = areaById.get(habit.areaId);
+      if (area) littleWin(area.name, area.color, rect);
+    }
+    void toggle(habit);
+  }
+
+  const habitName = useCallback((id: string) => habits.find((h) => h.id === id)?.name, [habits]);
+  const bountyId = playState?.today.bountyId ?? null;
+  const restedNow = (playState?.today.restedLeft ?? 0) > 0;
+
+  // The first time Open World opens on this device, once there is a board to
+  // show, walk through it. Delayed a beat so the list has laid out.
+  const userId = profile?.id;
+  useEffect(() => {
+    if (!play || !loaded || !userId || !playState || habits.length === 0 || tourOpen) return;
+    if (tourSeen(userId)) return;
+    const t = window.setTimeout(() => setTourOpen(true), 700);
+    return () => window.clearTimeout(t);
+  }, [play, loaded, userId, playState, habits.length, tourOpen]);
+
+  function finishTour() {
+    if (userId) markTourSeen(userId);
+    setTourOpen(false);
+  }
+  function replayTour() {
+    setPlayerOpen(false);
+    setView('today');
+    // Let the sheet slide away before the spotlight looks for its targets.
+    window.setTimeout(() => setTourOpen(true), 380);
+  }
 
   // The list in the chosen order. Priority = area order, then habit order.
   const sortedHabits = useMemo(() => {
@@ -284,6 +366,10 @@ export default function HomeScreen() {
           : byTime;
     return [...shownHabits].sort(cmp);
   }, [shownHabits, sortBy, areaById, doneIds]);
+
+  // Which cards the tour points at: the first open job that is not the bounty,
+  // and the bounty itself while it is still up for grabs.
+  const tourJobId = play ? (sortedHabits.find((h) => h.id !== bountyId && !doneIds.has(h.id))?.id ?? null) : null;
 
   const noteForToday = noteHabit
     ? (logs.find((l) => l.habitId === noteHabit.id && l.date === today)?.note ?? '')
@@ -350,34 +436,66 @@ export default function HomeScreen() {
           the sync dot that TabScreen anchors there. */}
       <div className="pr-12">
         <p className="text-sm text-ink-faint">{formatLongDate()}</p>
-        <h1 className="mt-0.5 font-serif text-2xl text-ink-strong">
+        <h1 className={play ? 'sr-only' : 'mt-0.5 font-serif text-2xl text-ink-strong'}>
           {greetingWord()}
           {profile ? `, ${profile.firstName.trim()}.` : '.'}
         </h1>
       </div>
+      {/* Open World waits a beat for history older than the live window, so a
+          placeholder holds the HUD's place rather than the calm greeting
+          flashing up first. */}
+      {play && !playState && <Skeleton className="mt-3 h-[168px] w-full rounded-[18px]" />}
+      {play && playState && profile && (
+        <div className="mt-3">
+          <PlayHud
+            name={profile.firstName.trim()}
+            state={playState}
+            bountyName={bountyId ? (habitName(bountyId) ?? null) : null}
+            hasTugs={habits.some((h) => h.polarity === 'ease')}
+            onOpen={() => setPlayerOpen(true)}
+          />
+        </div>
+      )}
 
       {profile && <PushPrompt userId={profile.id} />}
 
       {banner && (
         <div className="mt-6">
-          <DriftBanner text={banner.text} color={banner.color} onClick={() => navigate('/areas', { replace: true })} />
+          <DriftBanner
+            text={play ? playDriftText(banner.areaName, banner.days, `${banner.areaId}:${today}`) : banner.text}
+            color={banner.color}
+            onClick={() => navigate('/areas', { replace: true })}
+          />
         </div>
       )}
 
       <div className="mt-8">
-        {loaded ? (
+        {loaded && (!play || playState) ? (
           <>
             <div ref={bloomRef}>
-              <Bloom
-                areas={areas}
-                habits={habits}
-                logs={logs}
-                activities={activities}
-                selectedAreaId={activeFilter}
-                onSelectArea={toggleAreaFilter}
-              />
+              {play && playState ? (
+                <Radar
+                  areas={areas}
+                  habits={habits}
+                  activities={activities}
+                  state={playState}
+                  selectedAreaId={activeFilter}
+                  onSelectArea={toggleAreaFilter}
+                />
+              ) : (
+                <Bloom
+                  areas={areas}
+                  habits={habits}
+                  logs={logs}
+                  activities={activities}
+                  selectedAreaId={activeFilter}
+                  onSelectArea={toggleAreaFilter}
+                />
+              )}
             </div>
-            <p className="mt-4 text-center text-sm text-ink-muted">{bloomCaption(activities)}</p>
+            <p className="mt-4 text-center text-sm text-ink-muted">
+              {play && playState ? radarCaption(playState, habitName) : bloomCaption(activities)}
+            </p>
           </>
         ) : (
           <div className="flex flex-col items-center">
@@ -424,7 +542,7 @@ export default function HomeScreen() {
           <div className="mt-2 flex items-center justify-between gap-3">
             <SortMenu value={sortBy} options={SORT_OPTIONS} onChange={chooseSort} />
             <p className="text-xs text-ink-faint">
-              {doneCount} of {shownHabits.length} tended to
+              {doneCount} of {shownHabits.length} {play ? 'done' : 'tended to'}
             </p>
           </div>
         )}
@@ -469,7 +587,18 @@ export default function HomeScreen() {
                       habit={habit}
                       area={area}
                       done={doneIds.has(habit.id)}
-                      onToggle={() => void toggle(habit)}
+                      play={
+                        play && playState
+                          ? {
+                              xp: XP.base + (habit.id === bountyId ? XP.bounty : 0) + (restedNow ? XP.rested : 0),
+                              bounty: habit.id === bountyId,
+                            }
+                          : undefined
+                      }
+                      tourTarget={
+                        habit.id === tourJobId ? 'job' : habit.id === bountyId && !doneIds.has(habit.id) ? 'bounty' : undefined
+                      }
+                      onToggle={(rect) => handleToggle(habit, rect)}
                       onOpen={() => openHabit(habit.id)}
                       onLongPress={() => setNoteHabit(habit)}
                     />
@@ -524,7 +653,7 @@ export default function HomeScreen() {
       )}
 
       {loaded && tugs.length > 0 && (
-        <div className="mt-9">
+        <div className="mt-9" data-tour="tugs">
           <p className="text-xs font-medium uppercase tracking-[0.1em] text-ink-faint">Tugs</p>
           <p className="mt-1 text-xs text-ink-faint">The pulls you're easing off. Tap one if it happened today.</p>
           <div className="mt-3 space-y-2.5">
@@ -550,7 +679,7 @@ export default function HomeScreen() {
                 >
                   <button
                     type="button"
-                    onClick={() => void toggle(habit)}
+                    onClick={(e) => handleToggle(habit, e.currentTarget.getBoundingClientRect())}
                     aria-pressed={loggedToday}
                     aria-label={loggedToday ? `Unmark ${habit.name}` : `Note ${habit.name} for today`}
                     className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full"
@@ -613,7 +742,7 @@ export default function HomeScreen() {
         habits={habits}
         areas={areas}
         doneIds={doneIds}
-        onToggle={(habit) => void toggle(habit)}
+        onToggle={(habit) => handleToggle(habit, null)}
         onClose={() => setPlayingRitual(null)}
       />
 
@@ -640,6 +769,21 @@ export default function HomeScreen() {
       />
 
       <CelebrationToast celebration={celebration} onDismiss={dismissCelebration} />
+
+      {play && playState && profile && (
+        <>
+          <MomentStage />
+          <PlayerSheet
+            open={playerOpen}
+            onClose={() => setPlayerOpen(false)}
+            name={profile.firstName.trim()}
+            state={playState}
+            areas={areas}
+            onReplayTour={replayTour}
+          />
+          <PlayTour open={tourOpen} onDone={finishTour} />
+        </>
+      )}
     </TabScreen>
   );
 }

@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './native-feel.css';
+@import './play.css';
 
 @tailwind base;
 @tailwind components;

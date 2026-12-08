@@ -107,6 +107,7 @@ interface SettingsRow {
   dnd_end: string;
   habit_reminders: boolean;
   daily_summary: boolean;
+  theme: string | null;
 }
 
 interface SubscriptionRow {
@@ -183,6 +184,8 @@ export interface UserBundle {
   logs: Log[];
   nudgeHistory: NudgeHistory[];
   settings: NotificationSettings;
+  /** The chosen theme id, read only to know whether Open World is on. */
+  theme: string | null;
   subscriptions: StoredSubscription[];
 }
 
@@ -282,7 +285,8 @@ export async function getUserBundle(
 
   // Explicit column lists (not select=*): fetch only what the worker reads, so
   // unused/unbounded columns (notably logs.note, nudge_history.composed_text, and
-  // the settings row's rituals/theme JSON) never leave Supabase.
+  // the settings row's rituals JSON) never leave Supabase. The theme id is one
+  // short string, read so reminders can speak Open World's language.
   const [areas, habits, logs, nudges, settingsRows, subs] = await Promise.all([
     includeAreas
       ? rest<AreaRow[]>(
@@ -301,7 +305,7 @@ export async function getUserBundle(
     ),
     rest<SettingsRow[]>(
       env,
-      `notification_settings?${uid}&select=master_enabled,muted_area_ids,dnd_start,dnd_end,habit_reminders,daily_summary`,
+      `notification_settings?${uid}&select=master_enabled,muted_area_ids,dnd_start,dnd_end,habit_reminders,daily_summary,theme`,
     ),
     rest<SubscriptionRow[]>(env, `push_subscriptions?${uid}&select=endpoint,p256dh,auth`),
   ]);
@@ -324,6 +328,7 @@ export async function getUserBundle(
     logs: logs.map(toLog),
     nudgeHistory: nudges.map(toNudge),
     settings,
+    theme: s?.theme ?? null,
     subscriptions: subs.map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth })),
   };
 }

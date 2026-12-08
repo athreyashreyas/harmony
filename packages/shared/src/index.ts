@@ -7,3 +7,4 @@ export * from './templates/library';
 export * from './templates/composer';
 export * from './drift/cadence';
 export * from './drift/detect';
+export * from './play';

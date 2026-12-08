@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import type { GuideArtKind } from '../../lib/guide';
+import { ensurePlayFont } from '../../lib/play/font';
 import { THEMES } from '../../lib/theme/themes';
 import MiniBloom from '../MiniBloom/MiniBloom';
 
@@ -17,6 +19,16 @@ const ASH = '#5a636f';
 // (Me -> Appearance -> Indigo Night) before shipping it.
 export default function GuideArt({ kind }: { kind: GuideArtKind }) {
   switch (kind) {
+    case 'openworld':
+      return <OpenWorldArt />;
+    case 'statpop':
+      return <StatPopArt />;
+    case 'loot':
+      return <LootArt />;
+    case 'heat':
+      return <HeatArt />;
+    case 'radar':
+      return <RadarArt />;
     case 'bloom':
       return (
         <svg viewBox="0 0 120 120" className="h-28 w-28" aria-hidden="true">
@@ -410,4 +422,199 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
         </div>
       );
   }
+}
+
+// ── Open World ──────────────────────────────────────────────────────────────
+// These depict the game's own palette, so the sunset colours are literal on
+// purpose: white type on the gradient reads on every theme, light or dark.
+
+const PW_GROUND = 'linear-gradient(135deg, #FFB347 0%, #FF5E8A 48%, #7B3FE4 100%)';
+const PW_XP = '#00A9B7';
+const PW_GOLD = '#FFD23F';
+const PW_DISPLAY = "'Anton', 'Impact', 'Arial Narrow Bold', system-ui, sans-serif";
+
+/** The poster type, fetched once the first time one of these is shown. */
+function usePlayType() {
+  useEffect(() => ensurePlayFont(), []);
+}
+
+function OpenWorldArt() {
+  usePlayType();
+  return (
+    <div className="w-full max-w-[240px] rounded-[14px] p-3 text-white shadow-lift" style={{ background: PW_GROUND }}>
+      <div className="flex items-center gap-2.5">
+        <span
+          className="flex h-10 w-10 flex-col items-center justify-center rounded-full bg-white/20 leading-none"
+          style={{ fontFamily: PW_DISPLAY }}
+        >
+          <span className="text-[8px] tracking-[0.15em] opacity-90">LV</span>
+          <span className="text-lg">7</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg leading-none" style={{ fontFamily: PW_DISPLAY }}>
+            Hustler
+          </span>
+          <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/25">
+            <span className="block h-full w-3/5 rounded-full bg-white" />
+          </span>
+        </span>
+      </div>
+      <div className="mt-2.5 flex gap-1.5 text-[10px] font-semibold">
+        <span className="rounded-full bg-white/20 px-2 py-0.5">Jobs 3/5</span>
+        <span className="rounded-full px-2 py-0.5 text-[#3a2400]" style={{ background: PW_GOLD }}>
+          🎯 Bounty
+        </span>
+        <span className="rounded-full bg-white/20 px-2 py-0.5">Combo ×2</span>
+      </div>
+    </div>
+  );
+}
+
+function StatPopArt() {
+  usePlayType();
+  return (
+    <div className="relative w-full max-w-[240px] pt-12">
+      <motion.span
+        className="absolute left-3 top-0 text-2xl leading-none"
+        style={{ fontFamily: PW_DISPLAY, color: '#D64B5A' }}
+        initial={{ y: 10, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.5 }}
+      >
+        +2 Buffness
+      </motion.span>
+      <motion.span
+        className="absolute left-3 top-7 text-sm leading-none"
+        style={{ fontFamily: PW_DISPLAY, color: PW_XP }}
+        initial={{ y: 10, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.12 }}
+      >
+        +10 XP
+      </motion.span>
+      <div
+        className="flex items-center gap-3 rounded-card bg-parchment-surface py-3 pl-3 pr-4 shadow-card"
+        style={{ borderLeft: '3px solid #9E343C' }}
+      >
+        <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full" style={{ backgroundColor: '#9E343C' }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+        </span>
+        <span className="flex-1 text-sm text-ink-faint line-through">Gym session</span>
+      </div>
+    </div>
+  );
+}
+
+function LootArt() {
+  usePlayType();
+  return (
+    <div className="flex w-full max-w-[240px] items-center justify-center gap-4">
+      <div className="flex flex-col items-center">
+        <motion.span
+          className="text-4xl"
+          animate={{ rotate: [0, -8, 8, -5, 0] }}
+          transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 1.4 }}
+          aria-hidden="true"
+        >
+          🎁
+        </motion.span>
+        <span className="mt-1 text-sm leading-none" style={{ fontFamily: PW_DISPLAY, color: PW_XP }}>
+          +25 XP
+        </span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span
+          className="rounded-full px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-[#3a2400] shadow-card"
+          style={{ fontFamily: PW_DISPLAY, background: PW_GOLD }}
+        >
+          🎯 Bounty ×2
+        </span>
+        <span
+          className="rounded-full bg-parchment-surface px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-ink-strong shadow-card"
+          style={{ fontFamily: PW_DISPLAY }}
+        >
+          Combo ×3
+        </span>
+        <span
+          className="rounded-full bg-parchment-surface px-2.5 py-1 text-[11px] leading-none tracking-[0.08em] text-ink-strong shadow-card"
+          style={{ fontFamily: PW_DISPLAY }}
+        >
+          Clean sweep +50
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function HeatArt() {
+  usePlayType();
+  return (
+    <div className="flex w-full max-w-[240px] flex-col items-center gap-3">
+      <span className="text-xl tracking-[0.15em]" aria-hidden="true">
+        <span style={{ color: '#FF3B5C' }}>★★</span>
+        <span className="text-ink-faint opacity-40">★★★</span>
+      </span>
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ['🧹', 'Clean Sweep', true],
+          ['🔁', 'Comeback Kid', true],
+          ['😎', 'Laying Low', false],
+        ].map(([icon, name, got]) => (
+          <span
+            key={name as string}
+            className={`flex w-[68px] flex-col items-center rounded-card px-1 py-2 ${got ? 'bg-parchment-surface shadow-card' : 'bg-parchment-raised'}`}
+          >
+            <span className={`text-2xl ${got ? '' : 'opacity-30 grayscale'}`} aria-hidden="true">
+              {icon}
+            </span>
+            <span className={`mt-0.5 text-center text-[9px] leading-tight ${got ? 'text-ink-strong' : 'text-ink-faint'}`}>{name}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RadarArt() {
+  usePlayType();
+  const districts = ['#9E343C', '#404780', '#5b7a35', '#b7902a', '#94405E'];
+  const fills = [0.9, 0.55, 0.75, 0.35, 0.6];
+  const cx = 60;
+  const cy = 60;
+  const arc = (r0: number, r1: number, a0: number, a1: number) => {
+    const p = (r: number, a: number) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+    const [x0, y0] = p(r1, a0);
+    const [x1, y1] = p(r1, a1);
+    const [x2, y2] = p(r0, a1);
+    const [x3, y3] = p(r0, a0);
+    return `M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3} Z`;
+  };
+  const slice = (Math.PI * 2) / districts.length;
+  return (
+    <svg viewBox="0 0 120 120" className="h-28 w-28" aria-hidden="true">
+      <circle cx={cx} cy={cy} r="48" fill="none" stroke="var(--parchment-edge)" />
+      <circle cx={cx} cy={cy} r="32" fill="none" stroke="var(--parchment-edge)" strokeDasharray="2 3" />
+      {districts.map((c, i) => (
+        <path
+          key={c}
+          d={arc(14, 14 + 32 * fills[i], i * slice + 0.05, (i + 1) * slice - 0.05)}
+          fill={c}
+          opacity="0.82"
+        />
+      ))}
+      <motion.g
+        style={{ originX: '60px', originY: '60px' }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
+      >
+        <path d={`M${cx} ${cy} L${cx} ${cy - 48} A48 48 0 0 1 ${cx + 48 * Math.sin(0.6)} ${cy - 48 * Math.cos(0.6)} Z`} fill="#FF5E8A" opacity="0.22" />
+      </motion.g>
+      <circle cx={cx + 52 * Math.sin(0.5)} cy={cy - 52 * Math.cos(0.5)} r="3" fill="#9E343C" />
+      <circle cx={cx + 52 * Math.sin(2.1)} cy={cy - 52 * Math.cos(2.1)} r="3" fill="none" stroke="#404780" strokeWidth="1.5" />
+      <rect x={cx + 52 * Math.sin(3.9) - 3.5} y={cy - 52 * Math.cos(3.9) - 3.5} width="7" height="7" fill={PW_GOLD} transform={`rotate(45 ${cx + 52 * Math.sin(3.9)} ${cy - 52 * Math.cos(3.9)})`} />
+      <circle cx={cx} cy={cy} r="13" fill="var(--parchment-surface)" />
+      <text x={cx} y={cy - 3} textAnchor="middle" fontFamily={PW_DISPLAY} fontSize="6" fill="var(--ink-faint)">LV</text>
+      <text x={cx} y={cy + 7} textAnchor="middle" fontFamily={PW_DISPLAY} fontSize="11" fill="var(--accent-base)">7</text>
+    </svg>
+  );
 }

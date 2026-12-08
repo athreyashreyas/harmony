@@ -39,6 +39,11 @@ const ART_KINDS = new Set<GuideArtKind>([
   'confetti',
   'message',
   'darkthemes',
+  'openworld',
+  'statpop',
+  'loot',
+  'heat',
+  'radar',
 ]);
 
 describe('APP_VERSION', () => {

@@ -21,6 +21,25 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.6.0',
+    date: '2026-12-08',
+    major: true,
+    title: 'Open World: your life is the game',
+    notes: [
+      'A new couple of themes, Golden Hour and Neon Nights, that change how Harmony behaves as well as how it looks. Your real life becomes the game. Go and do the thing, tick it, and the reward lands that second: +2 Buffness, +10 XP, right off the card you tapped. There is nothing to play on screen. Every point is something you actually did.',
+      'Your areas become stats with game names where they fit (Buffness, Heft, Big Brain, Bag, Rizz and more), your habits become jobs, and XP climbs you through ranks from New in Town to Main Character. Your player card keeps each stat beside the reason you gave for that area, so levelling up means becoming who you said you wanted to be.',
+      'On top of every tick: combos for habits done back to back, a daily bounty that pays double, loot that drops now and then, a clean sweep bonus for clearing the day, a rested bonus for coming back, heat when a tug happens, and nineteen trophies to collect. The Bloom becomes a radar, and reminders speak the same language.',
+      'It is all worked out from what you have already logged, so your history counts from the first day. A missed day never costs a thing, and XP only goes up. A short tour shows you around the first time.',
+      'Prefer things calm? Nothing changes unless you pick one of the two. Calm themes now have Little wins too: a soft +1 for the area as you tick, off unless you turn it on.',
+    ],
+    howTo: [
+      'Open Me, then Appearance, and tap Golden Hour or Neon Nights in the Open World card.',
+      'Tick a habit you have done today and watch what it earns.',
+      'Tap the card at the top of Home to see your stats, record and trophies.',
+    ],
+    art: ['openworld', 'statpop'],
+  },
+  {
     version: '1.5.0',
     date: '2026-08-18',
     major: true,

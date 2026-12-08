@@ -5,7 +5,7 @@
 //
 // Each section may name one illustration, drawn by GuideScreen's GuideArt.
 
-export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes';
+export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar';
 
 export interface GuideSection {
   id: string;
@@ -172,15 +172,71 @@ export const GUIDE: GuideSection[] = [
   {
     id: 'themes',
     title: 'Make it yours',
-    summary: 'Twelve lights in six couples, one for the day and one for after dark.',
+    summary: 'Twelve calm lights in six couples, plus Open World.',
     body: [
-      'Harmony comes in twelve lights, arranged as six couples. Each theme has an opposite number holding the same colour at the other end of the day: Terracotta and Ember, Mango Sunshine and Lantern, Sage Grove and Forest Night, Lavender and Indigo Night, Barbie Pink and Afterparty, Eggshell and Graphite.',
+      'Harmony comes in twelve calm lights, arranged as six couples. Each theme has an opposite number holding the same colour at the other end of the day: Terracotta and Ember, Mango Sunshine and Lantern, Sage Grove and Forest Night, Lavender and Indigo Night, Barbie Pink and Afterparty, Eggshell and Graphite. One more couple, Golden Hour and Neon Nights, turns on Open World, which is explained below.',
       'A theme changes the colours around your habits, never the colours of your areas, so your bloom always means the same thing. Pick whichever you like and stay in it, or turn on Follow the sun and let the couple do the work: the day half from sunrise, the after-dark half once the sun goes down.',
     ],
     steps: [
       'Open Me, then Appearance, and tap any theme to switch instantly. Day on the left, after dark on the right, each pair on its own row.',
       'Terracotta is the default, and your choice is remembered across all devices, Follow the sun included.',
+      'On a calm theme, turn on Little wins under Celebrations for a soft +1 as you tick a habit.',
     ],
+  },
+  {
+    id: 'open-world',
+    title: 'Open World',
+    summary: 'Your real life, played as a game, with the reward the second you tick.',
+    body: [
+      'Open World changes how Harmony behaves, not only how it looks. Your real life is the game: you go and do a habit for real, tick it, and the reward lands that second. Nothing is played on screen. Every point comes from something you actually did.',
+      'Your areas become stats and your habits become jobs, so you level up into the person your areas describe. It is all read from what you have already logged, so your history counts from day one, and going back to a calm theme leaves everything exactly as it was.',
+    ],
+    steps: [
+      'Open Me, then Appearance, and pick Golden Hour or Neon Nights.',
+      'Follow the sun works here too: Golden Hour by day, Neon Nights after dark.',
+      'A short tour runs the first time. Replay it from Me, under Celebrations.',
+    ],
+    art: 'openworld',
+  },
+  {
+    id: 'open-world-stats',
+    title: 'XP, levels and stats',
+    summary: 'What a tick earns, and how each area levels up as a stat.',
+    body: [
+      'Every habit you tick pays 10 XP and raises the stat for its area. A core area counts double, so a tick there is +2. Harmony gives a stat a game name when your area suggests one: a fitness area grows Buffness, strength training grows Heft, reading grows Big Brain, money grows your Bag. Anything else keeps your own word for it.',
+      'XP fills your level, and levels climb through ranks from New in Town to Main Character. XP never goes down for a missed day. Untick something by mistake and only what that tick earned comes back off.',
+    ],
+    art: 'statpop',
+  },
+  {
+    id: 'open-world-bonuses',
+    title: 'Combos, bounties, loot and sweeps',
+    summary: 'The bonuses that stack on top of a tick.',
+    body: [
+      'Tick habits within three minutes of each other for a combo, worth more the longer it runs. One habit a day carries a bounty and pays double. It is ringed in gold and moves to another habit each day. Now and then a tick drops loot, a crate of bonus XP that opens by itself.',
+      'Clear every job on the day for a clean sweep and 50 XP, and finish every step of a ritual in a day for 25 more. Combos and loot only come from ticks made on the day itself, so filling in the Log afterwards still counts, just without those two.',
+    ],
+    art: 'loot',
+  },
+  {
+    id: 'open-world-heat',
+    title: 'Rested, heat and trophies',
+    summary: 'Coming back pays, tugs turn the heat up, and trophies mark the milestones.',
+    body: [
+      'Back after a couple of days away? Your first three habits pay a rested bonus, because returning is the hard part. Noting a tug turns the heat up, shown as stars on your card. Heat cools off by itself over a week and never touches your XP.',
+      'Trophies mark the milestones: a first clean sweep, a five habit combo, ten bounties, a week without a tug, a hundred habits done. Locked ones show how close you are.',
+    ],
+    art: 'heat',
+  },
+  {
+    id: 'open-world-radar',
+    title: 'The radar and your player card',
+    summary: 'Home redrawn as a map of your life, and a card of who you are becoming.',
+    body: [
+      "In Open World the Bloom becomes a radar. Each district is an area of your life, filling as you tend it, and today's jobs sit as blips on the rim, with the bounty as a gold diamond. Tap a district to focus the day on it, or hold it to see its stat and the reason you gave for it.",
+      'Tap the card at the top of Home for your player card: each stat beside your own reason for that area, your record, and your trophies. Reminders talk the same way while you are in Open World.',
+    ],
+    art: 'radar',
   },
   {
     id: 'sync',

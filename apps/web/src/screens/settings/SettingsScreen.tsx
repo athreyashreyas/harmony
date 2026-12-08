@@ -9,7 +9,9 @@ import { APP_VERSION } from '../../lib/changelog';
 import type { FeedbackKind } from '../../lib/feedback';
 import { enablePush, pushReadiness, type PushReadiness } from '../../lib/push/subscribe';
 import { requestSunLocation, useTheme } from '../../lib/theme/theme';
-import { THEME_PAIRS, pairFor } from '../../lib/theme/themes';
+import { CALM_PAIRS, PLAY_PAIRS, pairFor, type ThemeMeta } from '../../lib/theme/themes';
+import { ensurePlayFont } from '../../lib/play/font';
+import { markTourSeen, usePlay, usePlayMode } from '../../lib/play/usePlay';
 import { supabase } from '../../lib/supabase/client';
 import { INTERACTIVE_TIMEOUT_MS, withTimeout } from '../../lib/timeout';
 import { forgetUser } from '../../lib/lastSession';
@@ -34,6 +36,19 @@ export default function SettingsScreen() {
   const followSun = useTheme((s) => s.followSun);
   const showingId = useTheme((s) => s.showingId);
   const setFollowSun = useTheme((s) => s.setFollowSun);
+  const play = usePlayMode();
+  const playSound = usePlay((s) => s.sound);
+  const setPlaySound = usePlay((s) => s.setSound);
+  const littleWins = usePlay((s) => s.littleWins);
+  const setLittleWins = usePlay((s) => s.setLittleWins);
+
+  // The Open World card sets its title in the game's poster type.
+  useEffect(() => ensurePlayFont(), []);
+
+  function replayTour() {
+    if (profile) markTourSeen(profile.id, false);
+    navigate('/', { replace: true });
+  }
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -252,58 +267,46 @@ export default function SettingsScreen() {
       <section className="mt-9">
         <p className={eyebrow}>Appearance</p>
         <p className="mt-2 text-xs text-ink-faint">Pick the theme you want to open into. Each pair is one colour: daylight on the left, after dark on the right.</p>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {/* One card per couple, two tiles inside it. The coin leads and the
-              name gets a line of its own, so "Mango Sunshine" fits where it
-              would not in a text column. The coin's centre is the theme's own
-              paper, which reads as day or night without needing a label. */}
-          {THEME_PAIRS.map(({ light, dark }) => (
-            <div
+        {/* Open World leads: the one choice that changes how Harmony behaves,
+            not only how it looks. Its tiles are the same couple tiles as the
+            calm themes below, set on the game's own sunset. */}
+        <div
+          className="mt-4 overflow-hidden rounded-[16px] p-1 shadow-lift"
+          style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF5E8A 48%, #7B3FE4 100%)' }}
+        >
+          <div className="px-3 pb-3 pt-3 text-white">
+            <p className="pw-display text-[11px] tracking-[0.25em] opacity-90">Open World</p>
+            <p className="pw-display mt-1 text-[28px] leading-none">Your life is the game</p>
+            <p className="mt-1.5 text-xs leading-relaxed opacity-95">
+              Do your habits in real life and get paid for it the second you tick them: +2 to a stat, XP, levels,
+              bounties, loot and trophies. Nothing to play on screen. Switch back any time.
+            </p>
+          </div>
+          {PLAY_PAIRS.map(({ light, dark }) => (
+            <ThemeCouple
               key={light.id}
-              className="grid grid-cols-2 gap-1 rounded-card bg-parchment-surface p-1 shadow-card"
-            >
-              {[light, dark].map((theme) => {
-                // With the sun driving, the choice is the couple, so both
-                // halves read as chosen and only the one on screen is ticked.
-                const chosen = followSun ? pairFor(themeId).light.id === light.id : theme.id === themeId;
-                const active = theme.id === showingId;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => chooseTheme(theme.id)}
-                    aria-pressed={active}
-                    aria-label={`Use the ${theme.name} theme, ${theme.dark ? 'for after dark' : 'for the day'}`}
-                    className={`flex flex-col items-center gap-2 rounded-[9px] px-2 py-3 ring-2 ${
-                      active
-                        ? 'bg-parchment-raised ring-accent-base'
-                        : 'ring-transparent hover:bg-parchment-raised/60'
-                    }`}
-                  >
-                    <span className="relative">
-                      <span
-                        className="block h-12 w-12 rounded-full"
-                        style={{
-                          background: `radial-gradient(circle at center, ${theme.bg} 0 42%, ${theme.primary} 45% 100%)`,
-                          boxShadow: `inset 0 0 0 1px ${theme.edge}`,
-                        }}
-                      />
-                      {chosen && active && (
-                        <span
-                          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-base text-on-accent"
-                          aria-hidden="true"
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-center text-xs font-medium leading-tight text-ink-strong">
-                      {theme.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+              light={light}
+              dark={dark}
+              themeId={themeId}
+              showingId={showingId}
+              followSun={followSun}
+              onChoose={chooseTheme}
+            />
+          ))}
+        </div>
+
+        <p className="mt-5 text-xs text-ink-faint">Or keep it calm:</p>
+        <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {CALM_PAIRS.map(({ light, dark }) => (
+            <ThemeCouple
+              key={light.id}
+              light={light}
+              dark={dark}
+              themeId={themeId}
+              showingId={showingId}
+              followSun={followSun}
+              onChoose={chooseTheme}
+            />
           ))}
         </div>
 
@@ -324,17 +327,54 @@ export default function SettingsScreen() {
 
       <section className="mt-9">
         <p className={eyebrow}>Celebrations</p>
-        <div className="mt-3 flex items-center justify-between rounded-card bg-parchment-surface px-4 py-3 shadow-card">
-          <span className="min-w-0 pr-3">
-            <span className="block text-sm text-ink-strong">Confetti in full bloom</span>
-            <span className="block text-xs text-ink-faint">A little burst when an area fills, in its own colour. Turn it off for a calmer Bloom.</span>
-          </span>
-          <Switch
-            checked={dnd.confettiEnabled ?? true}
-            onChange={(next) => profile && void updateNotifications(profile.id, { confettiEnabled: next })}
-            label="Confetti celebrations"
-          />
-        </div>
+        {play ? (
+          <>
+            <div className="mt-3 flex items-center justify-between rounded-card bg-parchment-surface px-4 py-3 shadow-card">
+              <span className="min-w-0 pr-3">
+                <span className="block text-sm text-ink-strong">Game sounds</span>
+                <span className="block text-xs text-ink-faint">
+                  The chime on a tick, the fanfare on a level. Kept on this device only.
+                </span>
+              </span>
+              <Switch checked={playSound} onChange={setPlaySound} label="Game sounds" />
+            </div>
+            <button
+              type="button"
+              onClick={replayTour}
+              className="mt-2.5 flex w-full items-center justify-between rounded-card bg-parchment-surface px-4 py-3 text-left shadow-card"
+            >
+              <span className="min-w-0 pr-3">
+                <span className="block text-sm text-ink-strong">Replay the tour</span>
+                <span className="block text-xs text-ink-faint">Walk through Open World on Today again.</span>
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-faint" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="mt-3 flex items-center justify-between rounded-card bg-parchment-surface px-4 py-3 shadow-card">
+              <span className="min-w-0 pr-3">
+                <span className="block text-sm text-ink-strong">Confetti in full bloom</span>
+                <span className="block text-xs text-ink-faint">A little burst when an area fills, in its own colour. Turn it off for a calmer Bloom.</span>
+              </span>
+              <Switch
+                checked={dnd.confettiEnabled ?? true}
+                onChange={(next) => profile && void updateNotifications(profile.id, { confettiEnabled: next })}
+                label="Confetti celebrations"
+              />
+            </div>
+            <div className="mt-2.5 flex items-center justify-between rounded-card bg-parchment-surface px-4 py-3 shadow-card">
+              <span className="min-w-0 pr-3">
+                <span className="block text-sm text-ink-strong">Little wins</span>
+                <span className="block text-xs text-ink-faint">
+                  A soft &ldquo;+1&rdquo; for the area rises off a habit when you tick it. Borrowed from Open World, kept
+                  quiet. On this device only.
+                </span>
+              </span>
+              <Switch checked={littleWins} onChange={setLittleWins} label="Little wins" />
+            </div>
+          </>
+        )}
       </section>
 
       <section className="mt-9">
@@ -535,5 +575,67 @@ function FeedbackRow({
         </svg>
       </span>
     </button>
+  );
+}
+
+/** One couple: the daylight half and the after-dark half side by side. The
+ *  coin leads and the name gets a line of its own, so "Mango Sunshine" fits
+ *  where it would not in a text column. The coin's centre is the theme's own
+ *  paper, which reads as day or night without needing a label. */
+function ThemeCouple({
+  light,
+  dark,
+  themeId,
+  showingId,
+  followSun,
+  onChoose,
+}: {
+  light: ThemeMeta;
+  dark: ThemeMeta;
+  themeId: string;
+  showingId: string;
+  followSun: boolean;
+  onChoose: (id: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-card bg-parchment-surface p-1 shadow-card">
+      {[light, dark].map((theme) => {
+        // With the sun driving, the choice is the couple, so both halves read
+        // as chosen and only the one on screen is ticked.
+        const chosen = followSun ? pairFor(themeId).light.id === light.id : theme.id === themeId;
+        const active = theme.id === showingId;
+        return (
+          <button
+            key={theme.id}
+            type="button"
+            onClick={() => onChoose(theme.id)}
+            aria-pressed={active}
+            aria-label={`Use the ${theme.name} theme, ${theme.dark ? 'for after dark' : 'for the day'}`}
+            className={`flex flex-col items-center gap-2 rounded-[9px] px-2 py-3 ring-2 ${
+              active ? 'bg-parchment-raised ring-accent-base' : 'ring-transparent hover:bg-parchment-raised/60'
+            }`}
+          >
+            <span className="relative">
+              <span
+                className="block h-12 w-12 rounded-full"
+                style={{
+                  background: `radial-gradient(circle at center, ${theme.bg} 0 42%, ${theme.primary} 45% 100%)`,
+                  boxShadow: `inset 0 0 0 1px ${theme.edge}`,
+                }}
+              />
+              {chosen && active && (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent-base text-on-accent"
+                  aria-hidden="true"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+                </span>
+              )}
+            </span>
+            <span className="text-center text-xs font-medium leading-tight text-ink-strong">{theme.name}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

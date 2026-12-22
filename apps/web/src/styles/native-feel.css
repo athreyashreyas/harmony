@@ -29,6 +29,12 @@ body {
   --safe-bottom: env(safe-area-inset-bottom);
   --safe-left: env(safe-area-inset-left);
   --safe-right: env(safe-area-inset-right);
+
+  /* The floating bottom bar: how tall it is, and how far off the bottom edge it
+     hangs. The gap tucks a little into the home-indicator inset so it matches the
+     gap at the sides, and never drops below 12px where there is no inset. */
+  --nav-h: 60px;
+  --nav-gap: max(12px, calc(var(--safe-bottom) - 13px));
 }
 
 /* 5.3 Momentum scrolling. Apply to the single inner scroller. */

@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { NAV_ITEMS } from './navItems';
 import { registerScroller } from './scrollMemory';
 
 // The app shell. A flex row at md+ (sidebar then content), a flex column on
-// phone (content then bottom tab bar). The shell fills the real visible
+// phone (content, with the bottom bar floating over it). The shell fills the real visible
 // viewport set in native-feel.css. Only the inner region scrolls; the top
 // safe-area inset lives on the content wrapper, outside the scroller, so
-// content never slides under the status bar. The bottom nav is a normal flex
-// child (not position: fixed) so it stays flush to the true bottom.
+// content never slides under the status bar. The bottom nav is absolute
+// within this shell (not position: fixed), so it can't drift on iOS; each tab
+// screen's own bottom padding lets its content scroll clear of the bar.
 export default function Shell() {
   const { pathname } = useLocation();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -29,7 +29,7 @@ export default function Shell() {
   }, [pathname]);
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden md:flex-row">
+    <div className="relative flex h-full w-full flex-col overflow-hidden md:flex-row">
       <Sidebar />
 
       {/* pt-safe lives on main, outside the scroller, so content never slides
@@ -85,33 +85,55 @@ function Sidebar() {
   );
 }
 
-// Bottom tab bar: visible on phone, hidden from md up.
+// Bottom bar: visible on phone, hidden from md up. It floats, a rounded capsule
+// clear of every screen edge with the page scrolling on underneath, and one
+// highlight slides between the tabs. The tabs are all the same width, so the
+// highlight is one tab wide and moves in whole multiples of itself.
 function BottomNav() {
+  const { pathname } = useLocation();
+  const activeIndex = NAV_ITEMS.findIndex((item) =>
+    item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
+
   return (
     <nav
       aria-label="Primary"
-      className="shrink-0 border-t border-parchment-raised bg-parchment-surface pb-safe pl-safe pr-safe shadow-nav md:hidden"
+      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-[var(--nav-gap)] md:hidden"
     >
-      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pt-1.5">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            replace
-            className={({ isActive }) =>
-              [
-                'flex flex-1 flex-col items-center gap-0.5 py-1 transition-colors',
-                isActive ? 'text-accent-emphasis' : 'text-ink-faint',
-              ].join(' ')
-            }
-          >
-            <motion.span whileTap={{ scale: 0.9 }} className="flex h-8 items-center justify-center">
+      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full bg-parchment-surface/90 p-1 shadow-nav backdrop-blur-xl">
+        <div className="relative flex h-full">
+          {activeIndex >= 0 && (
+            <span
+              aria-hidden
+              className={[
+                'absolute inset-y-0 left-0 rounded-full bg-accent-wash shadow-[inset_0_1px_3px_rgb(var(--shadow-rgb)/0.16)]',
+                'transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+              ].join(' ')}
+              style={{
+                width: `${100 / NAV_ITEMS.length}%`,
+                transform: `translateX(${activeIndex * 100}%)`,
+              }}
+            />
+          )}
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              replace
+              className={({ isActive }) =>
+                [
+                  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full',
+                  'transition duration-200 active:scale-95',
+                  isActive ? 'text-accent-emphasis' : 'text-ink-muted active:bg-parchment-raised',
+                ].join(' ')
+              }
+            >
               {item.icon}
-            </motion.span>
-            <span className="text-[10px] font-medium tracking-wide">{item.label}</span>
-          </NavLink>
-        ))}
+              <span className="text-[10px] font-medium tracking-wide">{item.label}</span>
+            </NavLink>
+          ))}
+        </div>
       </div>
     </nav>
   );

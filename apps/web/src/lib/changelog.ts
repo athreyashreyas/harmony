@@ -21,6 +21,14 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8.3',
+    date: '2026-12-23',
+    title: 'A bar that floats',
+    notes: [
+      'The bar at the bottom has come away from the edge of the screen. It floats a little higher now, where your thumb already is, and a soft highlight slides to the tab you pick.',
+    ],
+  },
+  {
     version: '1.8.2',
     date: '2026-12-08',
     title: 'Mission passed',

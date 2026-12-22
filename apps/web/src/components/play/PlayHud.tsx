@@ -1,10 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import SunsetHorizon from './SunsetHorizon';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import BayCanvas, { type BayHandle } from './BayCanvas';
 import { motion } from 'framer-motion';
 import { liveCombo, type PlayState } from '../../lib/play/engine';
 import { playerGreeting } from '../../lib/play/copy';
 import { HEAT_MAX, COMBO_WINDOW_MS } from '../../lib/play/rules';
 import type { PaintJob } from '../../lib/play/unlocks';
+import { cityOf, type District } from '../../lib/play/city';
+import { useSceneHour } from '../../lib/play/scene/useSceneHour';
 import { usePlay } from '../../lib/play/usePlay';
 
 // The player card at the top of Home in Open World: who you are in the game,
@@ -27,6 +29,35 @@ function useComboNow(state: PlayState): number {
   return now;
 }
 
+/** Tell the bay when a job lands. The tick usually happens down the list with
+ *  the card scrolled away, so a landing waits until the card is back in view:
+ *  the floor going up is there to be seen, not missed. */
+function useLanded(state: PlayState, city: District[], bay: React.RefObject<BayHandle | null>) {
+  const seen = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    const now = new Map(city.map((d) => [d.areaId, d.floors]));
+    const before = seen.current;
+    seen.current = now;
+    if (!before) return;
+    const up = city.filter((d) => d.floors > (before.get(d.areaId) ?? d.floors));
+    if (up.length === 0) return;
+    const d = up[0];
+    const land = () => bay.current?.bay()?.pulse(d.areaId, d.color);
+    const card = bay.current?.bay()?.element;
+    if (!card) return;
+    const eye = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        eye.disconnect();
+        land();
+      },
+      { threshold: 0.35 },
+    );
+    eye.observe(card);
+    return () => eye.disconnect();
+  }, [state, city, bay]);
+}
+
 export default function PlayHud({
   name,
   state,
@@ -35,8 +66,10 @@ export default function PlayHud({
   paint,
   title,
   unread,
+  covered,
   onOpen,
   onPhone,
+  onCity,
 }: {
   name: string;
   state: PlayState;
@@ -48,12 +81,19 @@ export default function PlayHud({
   title: string | null;
   /** Texts on the phone not yet read. */
   unread: number;
+  /** Something else has the screen, so the bay can rest. */
+  covered: boolean;
   onOpen: () => void;
   onPhone: () => void;
+  onCity: () => void;
 }) {
   const sound = usePlay((s) => s.sound);
   const setSound = usePlay((s) => s.setSound);
   const now = useComboNow(state);
+  const hour = useSceneHour();
+  const city = useMemo(() => cityOf(state), [state]);
+  const bay = useRef<BayHandle>(null);
+  useLanded(state, city, bay);
   const combo = liveCombo(state, now);
   const pct = Math.min(100, Math.round((state.into / Math.max(1, state.need)) * 100));
   const { jobIds, doneIds, bountyDone, restedLeft, event } = state.today;
@@ -75,12 +115,27 @@ export default function PlayHud({
         ]
           .filter(Boolean)
           .join(' ')}
-        className={`relative block w-full overflow-hidden rounded-[18px] px-4 pb-[76px] pt-3.5 text-left shadow-lift ${
+        className={`relative block w-full overflow-hidden rounded-[18px] px-4 pb-[156px] pt-3.5 text-left shadow-lift ${
           paint.animated ? 'pw-paint-shimmer' : ''
         }`}
         style={{ background: paint.ground, color: 'var(--play-hud-ink)' }}
       >
-        <SunsetHorizon sky={paint.id === 'stock'} />
+        <BayCanvas
+          ref={bay}
+          drift
+          paused={covered}
+          districts={city}
+          hour={hour}
+          painted={paint.id !== 'stock'}
+          accent={paint.trim}
+          heat={hasTugs ? state.heat : 0}
+        />
+        {/* Shade behind the words, so they read over any sky. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[190px]"
+          style={{ background: 'linear-gradient(180deg, rgb(8 4 20 / 0.5) 0%, rgb(8 4 20 / 0.34) 62%, transparent 100%)' }}
+        />
 
         <span className="relative flex items-center gap-3">
           <motion.span
@@ -141,6 +196,21 @@ export default function PlayHud({
           {hasTugs && <Heat stars={state.heat} />}
         </span>
       </button>
+
+      {/* The way into the city, sitting on the road in front of it. */}
+      <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onCity}
+          data-tour="city"
+          className="pw-display flex h-9 items-center gap-1.5 rounded-full bg-black/50 px-3.5 text-[13px] leading-none tracking-[0.06em] text-white ring-1 ring-inset ring-white/20 backdrop-blur-sm transition-transform active:scale-95"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M3 21V9h5v12H3Zm6.5 0V3h6v18h-6ZM17 21v-9h4v9h-4Z" />
+          </svg>
+          Your city
+        </button>
+      </div>
 
       <button
         type="button"

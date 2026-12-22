@@ -85,6 +85,29 @@ export const sfx = {
       { f: E6 * lift, t: 0.06, d: 0.16, gain: 0.35 },
     ]);
   },
+  /** A building tapped in the city: a low marimba note, deeper when taller. */
+  knock(floors: number): void {
+    const f = 392 * Math.pow(2, -Math.min(24, floors) / 24);
+    play([
+      { f, t: 0, d: 0.35, wave: 'sine', gain: 0.6 },
+      { f: f * 4, t: 0, d: 0.06, wave: 'triangle', gain: 0.2 },
+    ]);
+  },
+  /** One step of the time-lapse, climbing a pentatonic scale and back. */
+  pluck(i: number): void {
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+    const k = i % 18;
+    const f = 261.63 * Math.pow(2, scale[k < 10 ? k : 18 - k] / 12);
+    play([{ f, t: 0, d: 0.22, wave: 'triangle', gain: 0.32 }, { f: f * 2, t: 0, d: 0.1, wave: 'sine', gain: 0.14 }]);
+  },
+  /** A roof landing: a heavy thud, then a bright chord that opens out. */
+  roof(): void {
+    play([
+      { f: 110, t: 0, d: 0.3, wave: 'sine', gain: 1, to: 42 },
+      { f: 220, t: 0, d: 0.08, wave: 'square', gain: 0.18, to: 90 },
+      ...[E5, G5, B5, E6].map((f, i) => ({ f, t: 0.2 + i * 0.045, d: 0.7 - i * 0.06, wave: 'triangle' as Wave, gain: 0.26 })),
+    ]);
+  },
   /** A loot drop opening. */
   loot(): void {
     play([C6, E6, G6, B6].map((f, i) => ({ f, t: i * 0.05, d: 0.12, wave: 'triangle' as Wave, gain: 0.4 })));

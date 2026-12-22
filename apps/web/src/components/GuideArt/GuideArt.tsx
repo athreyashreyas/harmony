@@ -4,6 +4,8 @@ import type { GuideArtKind } from '../../lib/guide';
 import { ensurePlayFont } from '../../lib/play/font';
 import { PW_DISPLAY_FONT, PW_GOLD, PW_GOLD_INK, PW_SUNSET, PW_XP } from '../../lib/play/palette';
 import { THEMES } from '../../lib/theme/themes';
+import { buildingsFor, type District } from '../../lib/play/city';
+import BayCanvas from '../play/BayCanvas';
 import MiniBloom from '../MiniBloom/MiniBloom';
 
 const ASH = '#5a636f';
@@ -30,6 +32,8 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
       return <HeatArt />;
     case 'radar':
       return <RadarArt />;
+    case 'city':
+      return <CityArt />;
     case 'heist':
       return <HeistArt />;
     case 'phone':
@@ -716,6 +720,25 @@ function StyleArt() {
         <span className="rounded-full bg-parchment-surface px-2 py-1 text-ink-strong shadow-card">Mastermind</span>
         <span className="rounded-full bg-parchment-raised px-2 py-1 text-ink-faint">🔒 Kingpin</span>
       </div>
+    </div>
+  );
+}
+
+const DEMO_CITY: District[] = (
+  [
+    ['guide-body', 'Body', 'Stamina', '#e2624a', 58],
+    ['guide-mind', 'Mind', 'Big Brain', '#4a8fd0', 34],
+  ] as const
+).map(([areaId, areaName, stat, color, floors]) => {
+  const buildings = buildingsFor(areaId, floors);
+  return { areaId, areaName, stat, color, floors, buildings, rising: buildings[buildings.length - 1], lit: true };
+});
+
+/** The real scene in miniature, with a made-up city in it. */
+function CityArt() {
+  return (
+    <div className="relative h-44 w-full max-w-[300px] overflow-hidden rounded-[18px] shadow-lift">
+      <BayCanvas drift districts={DEMO_CITY} hour={19.4} />
     </div>
   );
 }

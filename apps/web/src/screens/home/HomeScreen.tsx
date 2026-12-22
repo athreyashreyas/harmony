@@ -21,6 +21,7 @@ import RitualSheet from '../../components/RitualSheet/RitualSheet';
 import SortMenu, { type SortOption } from '../../components/SortMenu/SortMenu';
 import TruncatedText from '../../components/TruncatedText/TruncatedText';
 import HeistCard from '../../components/play/HeistCard';
+import CityView from '../../components/play/CityView';
 import MomentStage from '../../components/play/MomentStage';
 import PhoneSheet from '../../components/play/PhoneSheet';
 import PlayerSheet from '../../components/play/PlayerSheet';
@@ -428,6 +429,8 @@ export default function HomeScreen() {
             unread={game.phone.unread}
             onOpen={game.player.show}
             onPhone={game.phone.show}
+            onCity={game.city.show}
+            covered={game.player.open || game.phone.open || game.city.open}
           />
           {habits.some((h) => h.polarity !== 'ease') && (
             <div className="mt-3">
@@ -753,6 +756,7 @@ export default function HomeScreen() {
             areas={areas}
             onReplayTour={game.tour.replay}
           />
+          <CityView open={game.city.open} onClose={game.city.hide} state={playState} areas={areas} paint={game.paint} />
           <PhoneSheet open={game.phone.open} onClose={game.phone.hide} texts={game.phone.texts} fresh={game.phone.fresh} />
           <PlayTour open={game.tour.open} onDone={game.tour.finish} example={game.tour.example} />
         </>

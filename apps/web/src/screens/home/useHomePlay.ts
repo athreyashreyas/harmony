@@ -42,6 +42,7 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
   const [playerOpen, setPlayerOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
   // What was unread when the phone opened, so those texts can show as new
   // while it is open even though opening it marks them read.
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
@@ -154,6 +155,7 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
     title: state ? wornTitle(titleId, state) : null,
     player: { open: playerOpen, show: () => setPlayerOpen(true), hide: () => setPlayerOpen(false) },
     phone: { open: phoneOpen, show: openPhone, hide: () => setPhoneOpen(false), texts, unread, fresh },
+    city: { open: cityOpen, show: () => setCityOpen(true), hide: () => setCityOpen(false) },
     tour: { open: tourOpen, finish: finishTour, replay: replayTour, example: tourExample },
   };
 }

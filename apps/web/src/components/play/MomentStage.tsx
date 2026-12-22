@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { coinFountain, confettiStorm, flash, haptic, shake, starBurst, burst } from '../../lib/play/fx';
@@ -6,6 +6,9 @@ import { useMoments, type QueuedMoment, type TrophyToast } from '../../lib/play/
 import { GOLD_SPRAY, PW_GOLD, SUNSET_SPRAY } from '../../lib/play/palette';
 import { sfx } from '../../lib/play/sound';
 import { usePlay } from '../../lib/play/usePlay';
+import type { Building, District } from '../../lib/play/city';
+import type { BayLayout } from '../../lib/play/scene/bay';
+import BayCanvas, { type BayHandle } from './BayCanvas';
 
 // The stage for Open World's big moments, one at a time. Each knows how long it
 // holds. Small moments (a stat ticking up, a loot drop) never block the screen;
@@ -18,10 +21,11 @@ const HOLD_MS: Record<QueuedMoment['kind'], number> = {
   statup: 1700,
   loot: 1900,
   turf: 2300,
+  roof: 3400,
   heist: 2400,
   mission: 3600,
-  sweep: 3400,
-  heistdone: 4800,
+  sweep: 4600,
+  heistdone: 5200,
   levelup: 6500,
 };
 
@@ -29,6 +33,7 @@ const BLOCKING: Record<QueuedMoment['kind'], boolean> = {
   statup: false,
   loot: false,
   turf: false,
+  roof: false,
   heist: false,
   mission: false,
   sweep: true,
@@ -117,6 +122,12 @@ function playEffects(m: QueuedMoment, sound: boolean): void {
       burst(cx, cy, [m.color, '#ffffff', ...GOLD_SPRAY], { count: 60, power: 11, sparks: 16 });
       haptic([20, 40, 20]);
       break;
+    case 'roof':
+      window.setTimeout(() => {
+        if (sound) sfx.roof();
+        haptic([25, 40, 70]);
+      }, 380);
+      break;
     case 'mission':
       window.setTimeout(() => {
         if (sound) sfx.mission();
@@ -126,8 +137,7 @@ function playEffects(m: QueuedMoment, sound: boolean): void {
     case 'sweep':
       if (sound) sfx.sweep();
       flash(PW_GOLD, 500);
-      confettiStorm(SUNSET_SPRAY, 180);
-      coinFountain(GOLD_SPRAY, 56);
+      confettiStorm(SUNSET_SPRAY, 90);
       haptic([40, 40, 80]);
       break;
     case 'heist':
@@ -185,25 +195,115 @@ function MomentBody({ moment: m }: { moment: QueuedMoment }) {
     case 'sweep':
       return (
         <>
-          <div className="absolute inset-0 bg-black/45" />
-          <Banner
-            eyebrow={`Mission passed · +${m.xp} XP`}
-            title="Day cleared"
-            sub={`All ${m.jobs} job${m.jobs === 1 ? '' : 's'}. ${m.line}`}
-            ground="var(--play-hud-ground)"
-            big
-          />
+          <CityBackdrop city={m.city} />
+          <DayCleared jobs={m.jobs} xp={m.xp} line={m.line} />
         </>
       );
+    case 'roof':
+      return <RoofOn building={m.building} district={m.district} />;
     case 'mission':
       return <MissionPassed moment={m} />;
     case 'heist':
       return <HeistTicket moment={m} />;
     case 'heistdone':
-      return <HeistDone name={m.name} xp={m.xp} line={m.line} />;
+      return <HeistDone name={m.name} xp={m.xp} line={m.line} city={m.city} />;
     case 'levelup':
       return <LevelUp level={m.level} rankName={m.rank?.name ?? null} why={m.why} line={m.line} paint={m.paint} />;
   }
+}
+
+const backdropLayout = (w: number, h: number): BayLayout => {
+  const scale = Math.max(1.8, Math.min(2.6, w / 170));
+  return { scale, shore: Math.round(h * 0.8), wall: Math.round(h * 0.92), front: 0.62 };
+};
+
+/** Your own city at night with fireworks going up over it: what a day cleared
+ *  or a heist pulled off is played in front of. */
+function CityBackdrop({ city }: { city: District[] }) {
+  return (
+    <motion.div className="absolute inset-0" initial={{ scale: 1.18 }} animate={{ scale: 1 }} transition={{ duration: 5, ease: [0.16, 1, 0.3, 1] }}>
+      <BayCanvas layout={backdropLayout} fps={60} drift districts={city} hour={20.7} fireworks accent="#ffc46b" />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 110% 46% at 50% 48%, rgb(11 4 20 / 0.62), rgb(11 4 20 / 0.12) 75%)' }} />
+    </motion.div>
+  );
+}
+
+/** The words standing in the sky over the city, dropping in letter by letter. */
+function DayCleared({ jobs, xp, line }: { jobs: number; xp: number; line: string }) {
+  return (
+    <div className="absolute inset-x-0 top-[17%] px-5 text-center text-white">
+      <motion.p className="pw-display text-base tracking-[0.26em] text-[#ffc46b]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
+        Mission passed · +{xp} XP
+      </motion.p>
+      <p className="pw-display mt-1 text-[21vw] uppercase leading-[0.92] sm:text-8xl" aria-label="Day cleared">
+        {['Day', 'cleared'].map((word, w) => (
+          <span key={word} className="block" aria-hidden="true">
+            {[...word].map((ch, i) => (
+              <motion.span
+                key={i}
+                className="inline-block"
+                style={{
+                  background: 'linear-gradient(180deg, #ffffff 8%, #ffe6b8 34%, #ff8a5c 62%, #ff2e7e 88%)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                  color: 'transparent',
+                  filter: 'drop-shadow(0 4px 0 rgb(40 6 50 / 0.9))',
+                }}
+                initial={{ y: -90, opacity: 0, rotate: i % 2 ? 14 : -14 }}
+                animate={{ y: 0, opacity: 1, rotate: 0 }}
+                transition={{ delay: 0.25 + (w * 3 + i) * 0.05, type: 'spring', stiffness: 520, damping: 17 }}
+              >
+                {ch}
+              </motion.span>
+            ))}
+          </span>
+        ))}
+      </p>
+      <motion.p className="mx-auto mt-3 max-w-xs text-[15px] font-semibold" style={{ textShadow: '0 1px 8px rgb(11 4 20 / 0.9)' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.95 }}>
+        All {jobs} job{jobs === 1 ? '' : 's'}. {line}
+      </motion.p>
+    </div>
+  );
+}
+
+const roofLayout = (_w: number, h: number): BayLayout => ({ scale: Math.min(1.75, h / 128), shore: Math.round(h * 0.84), wall: Math.round(h * 0.99), front: 0.4 });
+
+/** A building finished: a postcard of it drops in with its last floor landing
+ *  and fireworks off the water, and leaves the list usable underneath. */
+function RoofOn({ building, district }: { building: Building; district: District }) {
+  const bay = useRef<BayHandle>(null);
+  useEffect(() => {
+    const b = bay.current?.bay();
+    if (!b) return;
+    b.focus(building.id);
+    const a = window.setTimeout(() => {
+      b.dropRoof(building.id);
+      b.shell(district.color);
+    }, 420);
+    const c = window.setTimeout(() => b.shell('#ffc46b'), 900);
+    const d = window.setTimeout(() => b.shell(district.color), 1300);
+    return () => [a, c, d].forEach(window.clearTimeout);
+  }, [building.id, district.color]);
+  return (
+    <motion.div
+      className="absolute top-[17%] w-[min(88vw,340px)] overflow-hidden rounded-[22px] bg-[#0d0618] text-white shadow-lift ring-[5px] ring-white"
+      initial={{ y: -320, rotate: -14 }}
+      animate={{ y: 0, rotate: -2.5 }}
+      exit={{ y: -320, opacity: 0, rotate: 6 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+    >
+      <div className="relative h-[210px]">
+        <BayCanvas ref={bay} layout={roofLayout} fps={60} districts={useMemo(() => [district], [district])} hour={20.1} accent={district.color} />
+      </div>
+      <div className="px-4 pb-3.5 pt-3">
+        <p className="pw-display text-xs tracking-[0.2em] text-[#ffc46b]">Topped out</p>
+        <p className="pw-display mt-0.5 text-[34px] leading-none">The {building.name}</p>
+        <p className="mt-1 text-[13px] text-white/80">
+          {building.floors} floors of {district.areaName}, every one of them done for real.
+        </p>
+      </div>
+    </motion.div>
+  );
 }
 
 type MissionMoment = Extract<QueuedMoment, { kind: 'mission' }>;
@@ -343,10 +443,10 @@ function HeistTicket({ moment: m }: { moment: HeistMoment }) {
 
 /** The week's heist pulled off: a vault door spins open on a gold glow, then
  *  the take is counted out. */
-function HeistDone({ name, xp, line }: { name: string; xp: number; line: string }) {
+function HeistDone({ name, xp, line, city }: { name: string; xp: number; line: string; city: District[] }) {
   return (
     <>
-      <div className="absolute inset-0 bg-[#0b0709]/85" />
+      <CityBackdrop city={city} />
       <div className="relative flex flex-col items-center text-center text-white">
         <div className="relative h-40 w-40">
           <motion.div
@@ -422,13 +522,11 @@ function Banner({
   title,
   sub,
   ground,
-  big = false,
 }: {
   eyebrow: string;
   title: string;
   sub: string;
   ground: string;
-  big?: boolean;
 }) {
   return (
     <motion.div
@@ -441,7 +539,7 @@ function Banner({
     >
       <p className="pw-display text-sm tracking-[0.2em] opacity-90">{eyebrow}</p>
       <motion.p
-        className={`pw-display leading-none ${big ? 'text-6xl' : 'text-5xl'}`}
+        className={`pw-display leading-none text-5xl`}
         style={{ textShadow: '3px 3px 0 rgb(11 7 9 / 0.45)' }}
         initial={{ scale: 1.6, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

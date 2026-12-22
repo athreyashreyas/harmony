@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Building, District } from './city';
 import type { Rank } from './rules';
 import type { Trophy } from './trophies';
 
@@ -11,7 +12,9 @@ export type Moment =
   | { kind: 'statup'; statName: string; level: number; color: string }
   | { kind: 'loot'; value: number }
   | { kind: 'turf'; areaName: string; color: string; line: string }
-  | { kind: 'sweep'; jobs: number; xp: number; line: string }
+  | { kind: 'sweep'; jobs: number; xp: number; line: string; city: District[] }
+  /** The last floor of a building went on. */
+  | { kind: 'roof'; building: Building; district: District }
   | {
       kind: 'mission';
       /** The habit that carried the bounty, in the person's own words. */
@@ -24,7 +27,7 @@ export type Moment =
       line: string;
     }
   | { kind: 'heist'; name: string; stage: number; stages: number; stageName: string; done: number; goal: number; xp: number }
-  | { kind: 'heistdone'; name: string; xp: number; line: string }
+  | { kind: 'heistdone'; name: string; xp: number; line: string; city: District[] }
   | {
       kind: 'levelup';
       level: number;

@@ -46,7 +46,7 @@ const ART_KINDS = new Set<GuideArtKind>([
   'radar',
   'heist',
   'phone',
-  'style',
+  'style', 'city',
 ]);
 
 describe('APP_VERSION', () => {

@@ -15,6 +15,9 @@ export interface PaintJob {
   minLevel: number;
   /** The card's background. Dark enough everywhere for white type. */
   ground: string;
+  /** The bright colour of the set: the stripe on your speedboat and the paint
+   *  on your car. */
+  trim: string;
   /** A slow shimmer across the paint, for the top tiers. */
   animated?: boolean;
 }
@@ -22,16 +25,16 @@ export interface PaintJob {
 // One per rank, in rank order. Stock is the theme's own gradient, so the card
 // still changes with Golden Hour and Neon Nights until someone picks another.
 const PAINTS: Array<Omit<PaintJob, 'minLevel'>> = [
-  { id: 'stock', name: 'Stock', ground: 'var(--play-hud-ground)' },
-  { id: 'chrome', name: 'Chrome', ground: 'linear-gradient(118deg, #20242d 0%, #5d6679 36%, #2a2f39 60%, #79839a 100%)' },
-  { id: 'ocean', name: 'Ocean Drive', ground: 'linear-gradient(118deg, #043349 0%, #08739a 52%, #1b2a6b 100%)' },
-  { id: 'gold', name: 'Gold Rush', ground: 'linear-gradient(118deg, #4a2c00 0%, #9a6a08 42%, #5e3b00 68%, #a8780f 100%)' },
-  { id: 'lava', name: 'Lava', ground: 'linear-gradient(118deg, #340000 0%, #9a1d0d 50%, #561028 100%)' },
-  { id: 'midnight', name: 'Midnight Neon', ground: 'linear-gradient(118deg, #0d0221 0%, #3b0a57 52%, #0b4452 100%)' },
-  { id: 'emerald', name: 'Emerald City', ground: 'linear-gradient(118deg, #022b1e 0%, #0b6b48 50%, #08313f 100%)' },
-  { id: 'holo', name: 'Holo', ground: 'linear-gradient(118deg, #4b1d8f, #12607f, #8f1d6b, #3a1d8f, #4b1d8f)', animated: true },
-  { id: 'diamond', name: 'Diamond', ground: 'linear-gradient(118deg, #0c1735 0%, #24529c 40%, #5a26a0 70%, #0c1735 100%)', animated: true },
-  { id: 'spotlight', name: 'Spotlight', ground: 'linear-gradient(118deg, #0a0a0a 0%, #2b2414 45%, #6b5212 60%, #0a0a0a 100%)', animated: true },
+  { id: 'stock', name: 'Stock', trim: '#ff3d7f', ground: 'var(--play-hud-ground)' },
+  { id: 'chrome', name: 'Chrome', trim: '#c9d2e6', ground: 'linear-gradient(118deg, #20242d 0%, #5d6679 36%, #2a2f39 60%, #79839a 100%)' },
+  { id: 'ocean', name: 'Ocean Drive', trim: '#19b5e8', ground: 'linear-gradient(118deg, #043349 0%, #08739a 52%, #1b2a6b 100%)' },
+  { id: 'gold', name: 'Gold Rush', trim: '#ffb938', ground: 'linear-gradient(118deg, #4a2c00 0%, #9a6a08 42%, #5e3b00 68%, #a8780f 100%)' },
+  { id: 'lava', name: 'Lava', trim: '#ff4a26', ground: 'linear-gradient(118deg, #340000 0%, #9a1d0d 50%, #561028 100%)' },
+  { id: 'midnight', name: 'Midnight Neon', trim: '#b44cff', ground: 'linear-gradient(118deg, #0d0221 0%, #3b0a57 52%, #0b4452 100%)' },
+  { id: 'emerald', name: 'Emerald City', trim: '#1fd18c', ground: 'linear-gradient(118deg, #022b1e 0%, #0b6b48 50%, #08313f 100%)' },
+  { id: 'holo', name: 'Holo', trim: '#ff6be0', ground: 'linear-gradient(118deg, #4b1d8f, #12607f, #8f1d6b, #3a1d8f, #4b1d8f)', animated: true },
+  { id: 'diamond', name: 'Diamond', trim: '#8ab8ff', ground: 'linear-gradient(118deg, #0c1735 0%, #24529c 40%, #5a26a0 70%, #0c1735 100%)', animated: true },
+  { id: 'spotlight', name: 'Spotlight', trim: '#ffd84d', ground: 'linear-gradient(118deg, #0a0a0a 0%, #2b2414 45%, #6b5212 60%, #0a0a0a 100%)', animated: true },
 ];
 
 export const PAINT_JOBS: PaintJob[] = PAINTS.map((p, i) => ({ ...p, minLevel: RANKS[i]?.min ?? Infinity }));

@@ -153,21 +153,21 @@
   .pw-paint-shimmer { animation: none; }
 }
 
-/* The sunset scene on the card (SunsetHorizon): small, slow signs of life.
-   The sun's path shimmers, a speedboat crosses the bay about once a minute,
-   the high clouds and the gulls drift, and a few stars twinkle at night. */
-.hz-shimmer-a { animation: hz-shimmer 2.8s ease-in-out infinite; }
-.hz-shimmer-b { animation: hz-shimmer 3.7s ease-in-out 0.9s infinite; }
-@keyframes hz-shimmer { 50% { opacity: 0.3; } }
-.hz-twinkle { animation: hz-twinkle 4.5s ease-in-out infinite; }
-@keyframes hz-twinkle { 50% { opacity: 0.2; } }
-.hz-boat { animation: hz-boat 72s linear -30s infinite; }
-@keyframes hz-boat { from { transform: translateX(-60px); } to { transform: translateX(660px); } }
-.hz-drift { animation: hz-drift 34s ease-in-out infinite alternate; }
-@keyframes hz-drift { to { transform: translateX(16px); } }
-.hz-birds { animation: hz-birds 22s ease-in-out infinite alternate; }
-@keyframes hz-birds { 50% { transform: translate(-8px, -2px); } 100% { transform: translate(-18px, 0); } }
-@media (prefers-reduced-motion: reduce) {
-  .hz-shimmer-a, .hz-shimmer-b, .hz-twinkle, .hz-boat, .hz-drift, .hz-birds { animation: none; }
-  .hz-boat { transform: translateX(250px); }
+/* The sun you can slide across the day in the city view. */
+.pw-sun { appearance: none; -webkit-appearance: none; height: 28px; background: transparent; }
+.pw-sun::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 99px;
+  background: linear-gradient(90deg, #160a38, #321052 20%, #ff9d9a 27%, #3fb4c8 40%, #3fb4c8 62%, #ff7e5c 75%, #8e1d74 81%, #160a38 90%);
+}
+.pw-sun::-moz-range-track {
+  height: 8px; border-radius: 99px;
+  background: linear-gradient(90deg, #160a38, #321052 20%, #ff9d9a 27%, #3fb4c8 40%, #3fb4c8 62%, #ff7e5c 75%, #8e1d74 81%, #160a38 90%);
+}
+.pw-sun::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 99px;
+  background: radial-gradient(circle at 40% 35%, #fff8dc, #ffc46b 70%); box-shadow: 0 0 14px rgb(255 196 107 / 0.8);
+}
+.pw-sun::-moz-range-thumb {
+  width: 24px; height: 24px; border: 0; border-radius: 99px;
+  background: radial-gradient(circle at 40% 35%, #fff8dc, #ffc46b 70%); box-shadow: 0 0 14px rgb(255 196 107 / 0.8);
 }

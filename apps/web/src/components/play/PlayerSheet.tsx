@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import SunsetHorizon from './SunsetHorizon';
+import BayCanvas from './BayCanvas';
+import { cityOf } from '../../lib/play/city';
+import { useSceneHour } from '../../lib/play/scene/useSceneHour';
 import type { Area } from '@harmony/shared';
 import BottomSheet from '../BottomSheet/BottomSheet';
 import { hexToRgba } from '../../lib/color';
@@ -40,6 +42,8 @@ export default function PlayerSheet({
   const { paint: paintId, title: titleId } = useLooks(userId);
   const paint = wornPaint(paintId, state.level);
   const title = wornTitle(titleId, state);
+  const hour = useSceneHour();
+  const city = useMemo(() => cityOf(state), [state]);
   const earned = new Set(state.trophies);
   const catalogue = TROPHIES.filter((t) => trophyInPlay(t, state.trophyContext));
   const toNextRank = state.nextRank ? `${state.nextRank.name} at level ${state.nextRank.min}` : 'Top rank reached';
@@ -50,7 +54,8 @@ export default function PlayerSheet({
         className={`relative -mx-1 overflow-hidden rounded-[18px] px-4 py-4 text-white shadow-lift ${paint.animated ? 'pw-paint-shimmer' : ''}`}
         style={{ background: paint.ground }}
       >
-        <SunsetHorizon sky={paint.id === 'stock'} />
+        <BayCanvas drift paused={!open} districts={city} hour={hour} painted={paint.id !== 'stock'} accent={paint.trim} />
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[180px] bg-gradient-to-b from-black/45 to-transparent" />
         <div className="relative">
           <p className="pw-display text-xs tracking-[0.2em] opacity-85">Player card</p>
           <p className="pw-display mt-1 text-4xl leading-none">{name}</p>

@@ -43,6 +43,12 @@ function stepsFor(example: TourExample | null): Step[] {
       body: "Level, rank and today's board, with the city's event for the day. XP only ever goes up, and a missed day costs nothing. Tap the card to see who you're becoming.",
     },
     {
+      id: 'city',
+      target: 'city',
+      title: 'Your city',
+      body: 'Every job you do adds a floor to a building down here, and nothing ever takes one away. Your past is already standing in it. Come in and look around.',
+    },
+    {
       id: 'phone',
       target: 'phone',
       title: 'Your phone',

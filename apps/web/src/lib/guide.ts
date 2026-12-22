@@ -5,7 +5,7 @@
 //
 // Each section may name one illustration, drawn by GuideScreen's GuideArt.
 
-export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar' | 'heist' | 'phone' | 'style';
+export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar' | 'heist' | 'phone' | 'style' | 'city';
 
 export interface GuideSection {
   id: string;
@@ -207,6 +207,21 @@ export const GUIDE: GuideSection[] = [
       'XP fills your level, and levels climb through ranks from New in Town to Main Character. XP never goes down for a missed day. Untick something by mistake and only what that tick earned comes back off.',
     ],
     art: 'statpop',
+  },
+  {
+    id: 'open-world-city',
+    title: 'Your city',
+    summary: 'Every job adds a floor to a skyline that only ever grows.',
+    body: [
+      'The bay on your player card is built by you. Each area of life is a district, and every point its stat earns is one floor on the building going up there. Your past counts too, so the city already holds everything you have ever logged. A day off never takes a floor down. The only thing that does is unticking the job that built it.',
+      'The light follows the clock: pink at dawn, bright at noon, neon after dark. Districts you have worked in today have their neon on. The buildings alternate between short and tall, so there is always a roof within reach, and when one goes on you get a postcard of it.',
+    ],
+    steps: [
+      'Tap "Your city" on the player card, then drag along the shore.',
+      'Tap a building for its name and the day it was finished, or slide the sun to change the hour.',
+      'Press "Time-lapse" to watch it all go up, from your first job to today.',
+    ],
+    art: 'city',
   },
   {
     id: 'open-world-bonuses',

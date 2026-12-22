@@ -21,6 +21,26 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.10.0',
+    date: '2026-12-23',
+    major: true,
+    title: 'A city you built',
+    notes: [
+      'The bay in Open World is alive now, and it is yours. Each area of life is a district by the water, and every job adds a floor. Everything you have ever logged is already standing in it.',
+      'The sky keeps real time, from pink mornings to neon nights. Boats, traffic, gulls and palms all move, and the water mirrors the lot.',
+      'Open "Your city" to drag along the shore, tap a building to see when you finished it, or slide the sun across the day.',
+      'Time-lapse plays your whole city going up, from the first job to today.',
+      'Finish a building and you get a postcard with fireworks. Clear the day and the party is over your own skyline.',
+      'It never shrinks for a day off. A quiet week just means the crane waits.',
+    ],
+    howTo: [
+      'Pick Golden Hour or Neon Nights in Me, under Appearance.',
+      'Tap "Your city" at the bottom of the player card.',
+      'Press "Time-lapse" and watch.',
+    ],
+    art: ['city'],
+  },
+  {
     version: '1.9.0',
     date: '2026-12-23',
     major: true,

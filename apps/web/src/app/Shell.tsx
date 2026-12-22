@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { NAV_ITEMS } from './navItems';
 import { registerScroller } from './scrollMemory';
+import { softTick, TapTick } from '../components/TapTick/TapTick';
 
 // The app shell. A flex row at md+ (sidebar then content), a flex column on
 // phone (content, with the bottom bar floating over it). The shell fills the real visible
@@ -100,14 +101,14 @@ function BottomNav() {
       aria-label="Primary"
       className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-[var(--nav-gap)] md:hidden"
     >
-      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full bg-parchment-surface/90 p-1 shadow-nav backdrop-blur-xl">
+      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full bg-parchment-surface/90 p-1 shadow-nav backdrop-blur-xl" onClick={softTick}>
         <div className="relative flex h-full">
           {activeIndex >= 0 && (
             <span
               aria-hidden
               className={[
                 'absolute inset-y-0 left-0 rounded-full bg-accent-wash shadow-[inset_0_1px_3px_rgb(var(--shadow-rgb)/0.16)]',
-                'transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                'transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
               ].join(' ')}
               style={{
                 width: `${100 / NAV_ITEMS.length}%`,
@@ -124,13 +125,14 @@ function BottomNav() {
               className={({ isActive }) =>
                 [
                   'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full',
-                  'transition duration-200 active:scale-95',
-                  isActive ? 'text-accent-emphasis' : 'text-ink-muted active:bg-parchment-raised',
+                  'tab-soft transition-colors duration-300',
+                  isActive ? 'text-accent-emphasis' : 'text-ink-muted active:bg-parchment-raised/70',
                 ].join(' ')
               }
             >
               {item.icon}
               <span className="text-[10px] font-medium tracking-wide">{item.label}</span>
+              <TapTick />
             </NavLink>
           ))}
         </div>

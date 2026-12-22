@@ -31,10 +31,10 @@ body {
   --safe-right: env(safe-area-inset-right);
 
   /* The floating bottom bar: how tall it is, and how far off the bottom edge it
-     hangs. The gap tucks a little into the home-indicator inset so it matches the
-     gap at the sides, and never drops below 12px where there is no inset. */
+     hangs. The gap sits just above the home-indicator inset, where a thumb rests, and never
+     drops below 20px where there is no inset. */
   --nav-h: 60px;
-  --nav-gap: max(12px, calc(var(--safe-bottom) - 13px));
+  --nav-gap: max(20px, calc(var(--safe-bottom) + 3px));
 }
 
 /* 5.3 Momentum scrolling. Apply to the single inner scroller. */
@@ -62,4 +62,46 @@ select,
 [contenteditable='true'] {
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* A tab in the floating bar. It settles softly under the finger and eases back,
+   rather than snapping, and its highlight glides to match. No callout either:
+   a finger that rests on a link otherwise gets iOS's firm preview thump. */
+.tab-soft {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tab-soft > svg,
+.tab-soft > span {
+  transition: transform 0.55s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.tab-soft:active > svg,
+.tab-soft:active > span {
+  transform: scale(0.92);
+  transition-duration: 0.18s;
+}
+/* iPhones give web apps one haptic: the light tick of the system's own switch,
+   and only under a real finger. So each tab wears an invisible one (TapTick). */
+.tap-tick {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .tap-tick {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-soft:active > svg,
+  .tab-soft:active > span {
+    transform: none;
+  }
 }

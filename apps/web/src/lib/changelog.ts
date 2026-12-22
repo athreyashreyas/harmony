@@ -21,6 +21,14 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.10.1',
+    date: '2026-12-23',
+    title: 'A softer bar',
+    notes: [
+      'The bar at the bottom sits a little higher, and it is gentler to touch. A tab settles under your finger instead of snapping, the highlight glides across, and resting on a tab no longer sets off a thump. On a phone that allows it, you feel one light tick.',
+    ],
+  },
+  {
     version: '1.10.0',
     date: '2026-12-23',
     major: true,

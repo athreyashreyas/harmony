@@ -69,7 +69,7 @@ export default function CelebrationToast({
       {areas && copy && (
         <motion.div
           className="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-4"
-          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 84px)' }}
+          style={{ bottom: 'calc(var(--nav-gap) + var(--nav-h) + 16px)' }}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}

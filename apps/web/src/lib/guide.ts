@@ -135,13 +135,13 @@ export const GUIDE: GuideSection[] = [
     title: 'Insights',
     summary: 'A calm picture of how life is going, over any span you choose.',
     body: [
-      'Insights turns what you have done into a calm picture of how life is going. Choose a range at the top, week, month, year, or all time, and every chart rescopes to match.',
-      'You will find your momentum over time, the days and times you show up most, how each area and habit is really doing, a balance constellation of your whole life, and the honest lift and drag of your tugs. It closes with a warm reflection written from your own week, framed around showing up rather than streaks to break.',
+      'Your days come first, as pebbles you can tap, pinch and drag through. Below them are the hours you tend in, how each habit is taking root, the times you came back after a quiet spell, and habits that keep each other company.',
+      'It is all framed around showing up, never around what was missed.',
     ],
     steps: [
-      'Open Insights, and use the tabs at the top to switch between Insights and your Garden.',
-      'On Insights, tap Week, Month, Year, or All to change the range.',
-      'Scroll through momentum, rhythm, area balance, habit highlights, and tugs; tap a habit to open its page.',
+      'Open Insights and tap a stack of pebbles, then "Open this day". Pinch to see weeks and months.',
+      'Choose a range or an area at the top to narrow the page.',
+      'Tap a habit under Taking root for its own story.',
     ],
     art: 'insights',
   },

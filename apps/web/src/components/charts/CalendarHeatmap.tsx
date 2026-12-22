@@ -9,7 +9,7 @@ import type { CalendarCell } from '../../lib/insights/analytics';
 // both ways but opens anchored on the present, so the current month is in view
 // without scrolling, with today ringed. Never red, never a scold. An empty day
 // is just soft paper.
-const CELL = 11;
+const CELL = 13;
 const GAP = 3;
 const STEP = CELL + GAP;
 const MONTH_ROW = 14;
@@ -18,8 +18,9 @@ const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const monthShort = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short' });
 const longDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
-export default function CalendarHeatmap({ cells, color = '#5b7a35' }: { cells: CalendarCell[]; color?: string }) {
+export default function CalendarHeatmap({ cells, color = '#5b7a35', onPick }: { cells: CalendarCell[]; color?: string; onPick?: (date: string) => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const today = todayISO();
 
   const hasCells = cells.length > 0;
@@ -66,11 +67,22 @@ export default function CalendarHeatmap({ cells, color = '#5b7a35' }: { cells: C
     return hexToRgba(color, 0.34);
   };
 
+  // The dots are smaller than a fingertip, so the whole grid listens and the
+  // nearest day answers.
+  function pick(e: React.MouseEvent) {
+    const box = gridRef.current?.getBoundingClientRect();
+    if (!box || !onPick) return;
+    const col = Math.max(0, Math.min(weeks.length - 1, Math.floor((e.clientX - box.left) / STEP)));
+    const row = Math.max(0, Math.min(6, Math.floor((e.clientY - box.top) / STEP)));
+    const cell = weeks[col]?.[row];
+    if (cell && !cell.future) onPick(cell.date);
+  }
+
   return (
     <div ref={scrollRef} className="-mx-1 overflow-x-auto px-1">
       <div className="flex" style={{ width: 'max-content' }}>
         {/* Weekday labels down the left, all seven, sticky so they stay in view. */}
-        <div className="sticky left-0 z-[1] mr-2 shrink-0 bg-parchment-surface" style={{ paddingTop: MONTH_ROW }}>
+        <div className="sticky -left-1 z-[1] -ml-1 shrink-0 bg-parchment-surface pl-1 pr-2" style={{ paddingTop: MONTH_ROW }}>
           {WEEKDAY_SHORT.map((d, r) => (
             <div key={r} className="flex items-center" style={{ height: CELL, marginBottom: r < 6 ? GAP : 0 }}>
               <span className="text-[9px] leading-none text-ink-faint">{d}</span>
@@ -88,7 +100,7 @@ export default function CalendarHeatmap({ cells, color = '#5b7a35' }: { cells: C
             ))}
           </div>
 
-          <div className="flex" style={{ gap: GAP }}>
+          <div ref={gridRef} onClick={pick} className={onPick ? 'flex cursor-pointer' : 'flex'} style={{ gap: GAP }}>
             {weeks.map((week, wi) => (
               <div key={wi} className="flex flex-col" style={{ gap: GAP }}>
                 {Array.from({ length: 7 }).map((_, di) => {

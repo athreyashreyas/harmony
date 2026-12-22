@@ -274,7 +274,7 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
     case 'insights':
       return (
         <div className="w-full max-w-[240px]">
-          {/* A range switcher, a little trend line, and rhythm bars. */}
+          {/* A range switcher and a week of pebbles. */}
           <div className="mb-2.5 flex gap-1 rounded-full bg-parchment-raised p-0.5 text-[10px] font-medium">
             <span className="flex-1 rounded-full bg-parchment-surface py-1 text-center text-ink-strong shadow-card">Week</span>
             {['Month', 'Year', 'All'].map((l) => (
@@ -282,19 +282,14 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
             ))}
           </div>
           <div className="rounded-card bg-parchment-surface p-3 shadow-card">
-            <svg viewBox="0 0 200 56" width="100%" height="48" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="gi" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--accent-base)" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="var(--accent-base)" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M4 44 L36 30 L68 34 L100 16 L132 22 L164 10 L196 14 L196 52 L4 52 Z" fill="url(#gi)" />
-              <path d="M4 44 L36 30 L68 34 L100 16 L132 22 L164 10 L196 14" fill="none" stroke="var(--accent-base)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <div className="mt-2 flex items-end gap-1" style={{ height: 26 }}>
-              {[10, 16, 8, 22, 14, 24, 12].map((h, i) => (
-                <span key={i} className="flex-1 rounded-t-[3px]" style={{ height: h, backgroundColor: i === 5 ? '#3a7ca8' : 'rgba(58,124,168,0.5)' }} />
+            <div className="flex items-end justify-between" style={{ height: 78 }}>
+              {[['a', 'b'], ['a', 'b', 'c'], ['b'], ['a', 'a', 'b', 'd'], [], ['a', 'b', 'd'], ['a', 'a', 'b', 'c', 'd']].map((day, i) => (
+                <span key={i} className="flex flex-col-reverse items-center gap-[3px] rounded-lg px-1 pb-0.5 pt-1" style={i === 6 ? { backgroundColor: 'var(--accent-wash)' } : undefined}>
+                  {day.length === 0 && <span className="mb-1 h-1 w-1 rounded-full bg-parchment-edge" />}
+                  {day.map((area, k) => (
+                    <span key={k} className="h-[11px] w-[18px] rounded-[4px]" style={{ backgroundColor: { a: '#D65B4A', b: '#3A7CA8', c: '#B7902A', d: '#1F9A6D' }[area] }} />
+                  ))}
+                </span>
               ))}
             </div>
           </div>

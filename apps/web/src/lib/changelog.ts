@@ -21,6 +21,27 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.9.0',
+    date: '2026-12-23',
+    major: true,
+    title: 'Insights you can hold',
+    notes: [
+      'Your days are now a graph you can touch. Every thing you tended is a pebble in its area\'s colour. Tap a stack to read it, pinch to gather days into weeks and months, and drag to go back as far as you like.',
+      'Open any day to see what you tended, when, and what you wrote. The squares under "Every day" open too.',
+      'A clock of your day shows the hours you tend in, morning on the left and evening on the right. Run a finger round it to see what lives where.',
+      'Taking root fills a dot for every time you do something. In one well known study, people took 66 days on average before a habit felt automatic. A quiet week never takes a dot away.',
+      'Coming back draws the times you went quiet and returned, because returning is the part that keeps a habit alive.',
+      'Good company notices habits that tend to land on the same day, and can turn them into a ritual in a tap.',
+      'Tap a habit to see its own story. If it already has a steady time of day, you can set a reminder there.',
+    ],
+    howTo: [
+      'Open Insights and tap any stack, then "Open this day".',
+      'Pinch the graph, or use the plus and minus, to move between days, weeks and months. A double tap jumps between close up and everything.',
+      'Tap an area at the top to see all of this for that part of life alone.',
+    ],
+    art: ['insights'],
+  },
+  {
     version: '1.8.3',
     date: '2026-12-23',
     title: 'A bar that floats',

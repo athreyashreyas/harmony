@@ -54,7 +54,7 @@ export default function Garden({ areas, habits, logs }: { areas: Area[]; habits:
   );
 }
 
-function WeekDetail({ week }: { week: WeekBloom }) {
+export function WeekDetail({ week }: { week: WeekBloom }) {
   const tended = [...week.petals].filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const resting = week.petals.filter((p) => p.value === 0);
 

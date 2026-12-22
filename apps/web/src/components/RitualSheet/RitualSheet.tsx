@@ -10,6 +10,7 @@ import { PrimaryButton, QuietLink } from '../../screens/onboarding/ui';
 export default function RitualSheet({
   open,
   ritual,
+  draft = false,
   habits,
   areas,
   onClose,
@@ -18,13 +19,15 @@ export default function RitualSheet({
 }: {
   open: boolean;
   ritual: Ritual | null;
+  /** The ritual is a suggestion to look over, and does not exist yet. */
+  draft?: boolean;
   habits: Habit[]; // active tend habits
   areas: Area[];
   onClose: () => void;
   onSave: (ritual: Ritual) => void;
   onDelete?: () => void;
 }) {
-  const isEdit = ritual != null;
+  const isEdit = ritual != null && !draft;
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
 

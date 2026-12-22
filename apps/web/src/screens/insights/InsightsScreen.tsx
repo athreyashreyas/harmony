@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Log } from '@harmony/shared';
-import { AnimatePresence, motion } from 'framer-motion';
+import type { Habit, Log, Ritual } from '@harmony/shared';
 import ComposeHabitSheet, { type HabitDraft } from '../../components/ComposeHabitSheet/ComposeHabitSheet';
 import TabScreen from '../../app/TabScreen';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl';
@@ -8,10 +7,13 @@ import Skeleton from '../../components/Skeleton/Skeleton';
 import Bars from '../../components/charts/Bars';
 import CalendarHeatmap from '../../components/charts/CalendarHeatmap';
 import DivergingBars from '../../components/charts/DivergingBars';
-import HBars from '../../components/charts/HBars';
+import DayClock from '../../components/charts/DayClock';
+import JourneyChart from '../../components/charts/JourneyChart';
 import RadarChart from '../../components/charts/RadarChart';
-import Sparkline from '../../components/charts/Sparkline';
-import TrendChart from '../../components/charts/TrendChart';
+import ReturnArcs from '../../components/charts/ReturnArcs';
+import RootLine from '../../components/charts/RootLine';
+import BottomSheet from '../../components/BottomSheet/BottomSheet';
+import RitualSheet from '../../components/RitualSheet/RitualSheet';
 import { useOpenHabit } from '../../app/openHabit';
 import { hexToRgba } from '../../lib/color';
 import { allLogsForUser, saveHabit } from '../../lib/db/queries';
@@ -19,17 +21,24 @@ import { createHabit } from '../../lib/domain';
 import {
   computeInsights,
   RANGE_OPTIONS,
-  SEGMENT_LABELS,
   WEEKDAY_LABELS,
   WEEKDAY_NAMES,
   type InsightsRange,
 } from '../../lib/insights/analytics';
+import {
+  clockMarks, historyStart, pairsThatGoTogether, quietFor, returnsIn, ROOT_WORDS, rootStage, scopeOf, times,
+  type ClockMark, type Pair,
+} from '../../lib/insights/depth';
+import { computeGarden } from '../../lib/insights/garden';
 import { gentleObservations } from '../../lib/insights/observations';
 import { composeReflection } from '../../lib/insights/reflection';
 import { whatToDoNext, type Suggestion } from '../../lib/insights/suggestions';
-import { todayISO } from '../../lib/time/dates';
+import { startOfWeekISO, todayISO } from '../../lib/time/dates';
+import { useSettings } from '../../store/useSettings';
 import { useUserData } from '../../lib/useUserData';
-import Garden from './Garden';
+import DaySheet from './DaySheet';
+import Garden, { WeekDetail } from './Garden';
+import HabitSheet from './HabitSheet';
 
 type ViewKey = 'insights' | 'garden';
 const VIEW_OPTIONS: { value: ViewKey; label: string }[] = [
@@ -46,6 +55,7 @@ const RANGE_WORD: Record<InsightsRange, string> = {
   year: 'this year',
   all: 'so far',
 };
+const MIN_FOR_CLOCK = 5;
 const RANGE_NOUN: Record<InsightsRange, string> = { week: 'week', month: 'month', year: 'year', all: 'stretch' };
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -66,6 +76,15 @@ export default function InsightsScreen() {
   const [range, setRange] = useState<InsightsRange>('week');
   const [focus, setFocus] = useState<string | null>(null);
   const [openHabit, setOpenHabit] = useState<string | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const [openWeek, setOpenWeek] = useState<string | null>(null);
+  const [ritual, setRitual] = useState<Ritual | null>(null);
+  const settings = useSettings((s) => s.notifications);
+  const loadSettings = useSettings((s) => s.load);
+  const updateSettings = useSettings((s) => s.update);
+  useEffect(() => {
+    if (!settings) void loadSettings();
+  }, [settings, loadSettings]);
   const [suggestSheetArea, setSuggestSheetArea] = useState<string | null>(null);
 
   // Insights and the garden read the full log history from Dexie (Year/All and
@@ -95,6 +114,38 @@ export default function InsightsScreen() {
     [areas, habits, fullLogs, range, focusId],
   );
 
+  // The closer look: one day per habit per log, for all of life and in focus.
+  const today = todayISO();
+  const life = useMemo(() => scopeOf({ habits, logs: fullLogs }), [habits, fullLogs]);
+  const scope = useMemo(() => (focusId ? scopeOf({ habits, logs: fullLogs }, focusId) : life), [life, focusId, habits, fullLogs]);
+  const timesBy = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of life.logs) m.set(l.habitId, (m.get(l.habitId) ?? 0) + 1);
+    return m;
+  }, [life]);
+  const marks = useMemo(() => clockMarks(scope.logs, insights.from), [scope, insights.from]);
+  const looks = useMemo(() => {
+    const area = new Map(areas.map((a) => [a.id, a.color]));
+    const habit = new Map(habits.map((h) => [h.id, h]));
+    return {
+      name: (id: string) => habit.get(id)?.name ?? '',
+      // In one area every light would be the same colour, so there each habit's own shows.
+      color: (m: ClockMark) => (focusId && habit.get(m.habitId)?.color) || area.get(m.areaId) || '#5a636f',
+    };
+  }, [areas, habits, focusId]);
+  // Read across all of life, three silent days is long enough to count as away.
+  // In one area it depends on how often anything there is meant to happen.
+  const quietDays = useMemo(() => (focusId ? Math.min(...scope.habits.map(quietFor), 31) : 3), [focusId, scope]);
+  const dates = useMemo(() => scope.logs.map((l) => l.date), [scope]);
+  const back = useMemo(() => returnsIn(dates, today, quietDays), [dates, today, quietDays]);
+  const pairs = useMemo(() => pairsThatGoTogether(scope, today), [scope, today]);
+  const week = useMemo(
+    () => (openWeek ? computeGarden({ areas, habits, logs: fullLogs }).find((w) => w.start === openWeek) ?? null : null),
+    [openWeek, areas, habits, fullLogs],
+  );
+  const rituals = settings?.rituals ?? [];
+  const inRitual = (p: Pair) => rituals.some((r) => r.habitIds.includes(p.first.id) && r.habitIds.includes(p.then.id));
+
   const observations = useMemo(() => gentleObservations(areas, habits, fullLogs), [areas, habits, fullLogs]);
   const suggestions = useMemo(() => whatToDoNext(areas, habits, fullLogs), [areas, habits, fullLogs]);
   const reflection = useMemo(
@@ -118,12 +169,7 @@ export default function InsightsScreen() {
           ? `A gentler ${RANGE_NOUN[range]} than the last. Rest counts too.`
           : `Steady with the previous ${RANGE_NOUN[range]}.`;
 
-  const rhythmCaption =
-    insights.bestWeekday != null
-      ? insights.bestSegment
-        ? `Most often on ${WEEKDAY_NAMES[insights.bestWeekday]}s, usually in the ${SEGMENT_LABELS[insights.bestSegment].toLowerCase()}.`
-        : `Most often on ${WEEKDAY_NAMES[insights.bestWeekday]}s.`
-      : null;
+  const rhythmCaption = insights.bestWeekday != null ? `Most often on ${WEEKDAY_NAMES[insights.bestWeekday]}s.` : null;
 
   function handleSuggestion(s: Suggestion) {
     if (s.kind === 'add-habit') setSuggestSheetArea(s.areaId);
@@ -135,6 +181,23 @@ export default function InsightsScreen() {
     await saveHabit(createHabit(draft, { userId: profile.id, order: habits.length }));
     await reloadHabits(profile.id);
     setSuggestSheetArea(null);
+  }
+
+  function saveRitual(r: Ritual) {
+    if (profile) void updateSettings(profile.id, { rituals: [...rituals, r] });
+    setRitual(null);
+  }
+
+  async function remindAt(habit: Habit, time: string) {
+    if (!profile) return;
+    await saveHabit({ ...habit, reminderTime: time });
+    await reloadHabits(profile.id);
+  }
+
+  function visit(habitId: string) {
+    setOpenDay(null);
+    setOpenHabit(null);
+    goToHabit(habitId);
   }
 
   const summaryCards = [
@@ -193,22 +256,34 @@ export default function InsightsScreen() {
             </p>
           )}
 
+          {life.logs.length > 0 && (
+            <Section title="Your days" hint="A pebble for each thing you tended. Tap a stack, pinch to zoom, drag to go back.">
+              <div className={card}>
+                <JourneyChart scope={scope} areas={areas} range={range} today={today} onOpenDay={setOpenDay} onOpenWeek={(d) => setOpenWeek(startOfWeekISO(d))} />
+                {momentumCaption && <p className="mt-3 text-center text-xs text-ink-faint">{momentumCaption}</p>}
+              </div>
+            </Section>
+          )}
+
+          {observations.length > 0 && !focusArea && (
+            <Section title="Worth noticing">
+              <div className="space-y-2">
+                {observations.map((text, i) => (
+                  <p key={i} className="text-sm leading-relaxed text-ink-body">{text}</p>
+                ))}
+              </div>
+            </Section>
+          )}
+
           {!insights.hasData ? (
             <p className="mt-6 text-sm text-ink-faint">
               Nothing to show for {RANGE_WORD[range]} yet. Log a habit or two and your patterns will bloom here.
             </p>
           ) : (
             <>
-              <Section title="Momentum" hint="How much of what you set out to do you came back to.">
+              <Section title="Every day" hint="Each day you showed up, warmer the more you did. Tap one to open it.">
                 <div className={card}>
-                  <TrendChart points={insights.trend} color={focusArea?.color ?? 'var(--accent-base)'} />
-                  {momentumCaption && <p className="mt-2 text-xs text-ink-faint">{momentumCaption}</p>}
-                </div>
-              </Section>
-
-              <Section title="Every day" hint="Each day you showed up, warmer the more you did.">
-                <div className={card}>
-                  <CalendarHeatmap cells={insights.calendar} color={heatColor} />
+                  <CalendarHeatmap cells={insights.calendar} color={heatColor} onPick={setOpenDay} />
                   <div className="mt-3 flex items-center justify-end gap-1.5 text-[10px] text-ink-faint">
                     <span>less</span>
                     {[0.2, 0.45, 0.7, 1].map((a) => (
@@ -220,14 +295,12 @@ export default function InsightsScreen() {
               </Section>
 
               <Section title="Your rhythm" hint={rhythmCaption ?? 'The days and times you show up most.'}>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <div className={card}>
-                    <p className="mb-2 text-xs font-medium text-ink-muted">By day</p>
-                    <Bars data={insights.weekday.map((v, i) => ({ label: WEEKDAY_LABELS[i], value: v }))} color="#3a7ca8" />
-                  </div>
-                  <div className={card}>
-                    <p className="mb-3 text-xs font-medium text-ink-muted">By time of day</p>
-                    <HBars data={insights.segments.map((s) => ({ label: SEGMENT_LABELS[s.segment], value: s.count }))} />
+                <div className={card}>
+                  {marks.length >= MIN_FOR_CLOCK && (
+                    <DayClock key={`${focusId}:${range}`} marks={marks} colorOf={looks.color} nameOf={looks.name} rest={{ figure: String(marks.length), caption: RANGE_WORD[range] }} />
+                  )}
+                  <div className={marks.length >= MIN_FOR_CLOCK ? 'mt-4 border-t border-parchment-raised pt-4' : ''}>
+                    <Bars data={insights.weekday.map((v, i) => ({ label: WEEKDAY_LABELS[i], value: v }))} color="#3a7ca8" height={64} />
                   </div>
                 </div>
               </Section>
@@ -265,64 +338,65 @@ export default function InsightsScreen() {
               )}
 
               {insights.habits.length > 0 && (
-                <Section title={focusArea ? `Habits in ${focusArea.name}` : 'Your habits'} hint="Tap one to see its rhythm.">
+                <Section title={focusArea ? `Habits in ${focusArea.name}` : 'Taking root'} hint="Every time you do something it settles a little deeper, and a quiet week takes nothing away. Tap one to see more.">
                   <div className="space-y-2.5">
                     {insights.habits.map((h) => {
-                      const expanded = openHabit === h.habit.id;
+                      const n = timesBy.get(h.habit.id) ?? 0;
                       return (
-                        <div key={h.habit.id} className={card}>
-                          <button
-                            type="button"
-                            onClick={() => setOpenHabit(expanded ? null : h.habit.id)}
-                            aria-expanded={expanded}
-                            className="flex w-full items-center gap-3 text-left"
-                          >
-                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: h.color }} />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm text-ink-strong">{h.habit.name}</span>
-                              <span className="text-xs text-ink-faint">
-                                {h.completed === 0 ? `Quietly waiting ${RANGE_WORD[range]}` : `${h.completed}× ${RANGE_WORD[range]}`}
-                                {h.bestWeekday != null && ` · best on ${WEEKDAY_NAMES[h.bestWeekday]}s`}
-                              </span>
-                            </span>
-                            <div className="w-16 shrink-0">
-                              <div className="h-1.5 overflow-hidden rounded-full bg-parchment-raised">
-                                <div className="h-full rounded-full" style={{ width: `${h.ratio * 100}%`, backgroundColor: hexToRgba(h.color, 0.85) }} />
-                              </div>
-                            </div>
-                            <motion.svg
-                              width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                              className="shrink-0 text-ink-faint" animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.18 }} aria-hidden="true"
-                            >
-                              <path d="M6 9l6 6 6-6" />
-                            </motion.svg>
-                          </button>
-                          <AnimatePresence initial={false}>
-                            {expanded && (
-                              <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.22, ease: 'easeOut' }}
-                                className="overflow-hidden"
-                              >
-                                <div className="pt-3">
-                                  <Sparkline values={h.spark} color={h.color} />
-                                  <div className="mt-2 flex items-center justify-between">
-                                    <span className="text-xs text-ink-faint">
-                                      {h.lastDate ? `Last on ${new Date(`${h.lastDate}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Not yet logged'}
-                                    </span>
-                                    <button type="button" onClick={() => goToHabit(h.habit.id)} className="text-xs font-medium" style={{ color: h.color }}>
-                                      Open ›
-                                    </button>
-                                  </div>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </div>
+                        <button key={h.habit.id} type="button" onClick={() => setOpenHabit(h.habit.id)} className={`${card} block w-full text-left transition-transform active:scale-[0.985]`}>
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="min-w-0 truncate text-sm text-ink-strong">{h.habit.name}</span>
+                            <span className="shrink-0 text-xs text-ink-muted">{ROOT_WORDS[rootStage(n)]}</span>
+                          </span>
+                          <span className="mb-2.5 mt-0.5 block text-xs text-ink-faint">
+                            {n === 0 ? 'Waiting quietly' : h.completed === 0 ? `${times(n)} so far, resting ${RANGE_WORD[range]}` : range === 'all' ? `${times(n)} so far` : `${times(h.completed)} ${RANGE_WORD[range]}, ${n} in all`}
+                          </span>
+                          <RootLine times={n} color={h.color} />
+                        </button>
                       );
                     })}
+                  </div>
+                </Section>
+              )}
+
+              {back.returns.length > 0 && (
+                <Section title="Coming back" hint={`You went quiet and returned ${times(back.returns.length)}. That is the part that keeps a habit alive.`}>
+                  <div className={card}>
+                    <ReturnArcs key={`${focusId}:${back.returns.length}`} dates={dates} returns={back.returns} today={today} color={focusArea?.color ?? 'var(--accent-base)'} />
+                  </div>
+                </Section>
+              )}
+
+              {pairs.length > 0 && (
+                <Section title="Good company" hint="Habits that tend to land on the same day. Leaning one on another is among the surest ways to make both easier.">
+                  <div className="space-y-2.5">
+                    {pairs.map((p) => (
+                      <div key={`${p.first.id}:${p.then.id}`} className={card}>
+                        <div className="flex items-center gap-2" aria-hidden="true">
+                          {[p.first, p.then].map((h, i) => (
+                            <span key={h.id} className="contents">
+                              {i > 0 && <span className="h-0.5 min-w-3 flex-1 rounded-full bg-parchment-edge" />}
+                              <span className="flex min-w-0 items-center gap-1.5 rounded-full bg-parchment-raised px-3 py-1.5 text-xs font-medium text-ink-body">
+                                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: looks.color({ minute: 0, habitId: h.id, areaId: h.areaId }) }} />
+                                <span className="truncate">{h.name}</span>
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                        <p className="mt-3 text-sm leading-relaxed text-ink-body">
+                          On {p.together} of the {p.of} days with {p.first.name}, {p.then.name} {p.ordered ? 'followed' : 'happened too'}.
+                        </p>
+                        {!inRitual(p) && (
+                          <button
+                            type="button"
+                            onClick={() => setRitual({ id: crypto.randomUUID(), name: '', habitIds: [p.first.id, p.then.id] })}
+                            className="mt-3 w-full rounded-full bg-accent-wash py-2.5 text-sm font-medium text-accent-emphasis transition-transform active:scale-[0.98]"
+                          >
+                            Make them a ritual
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </Section>
               )}
@@ -346,16 +420,6 @@ export default function InsightsScreen() {
                 </Section>
               )}
             </>
-          )}
-
-          {observations.length > 0 && !focusArea && (
-            <Section title="Worth noticing">
-              <div className="space-y-2">
-                {observations.map((text, i) => (
-                  <p key={i} className="text-sm leading-relaxed text-ink-body">{text}</p>
-                ))}
-              </div>
-            </Section>
           )}
 
           {suggestions.length > 0 && !focusArea && (
@@ -386,6 +450,13 @@ export default function InsightsScreen() {
       )}
         </>
       )}
+
+      <DaySheet date={openDay} today={today} from={historyStart(life.logs, today)} scope={life} areas={areas} onChange={setOpenDay} onOpenHabit={visit} />
+      <BottomSheet open={week != null} onClose={() => setOpenWeek(null)} title={week?.label}>
+        {week && <WeekDetail week={week} />}
+      </BottomSheet>
+      <HabitSheet habit={habits.find((h) => h.id === openHabit) ?? null} scope={life} areas={areas} today={today} onClose={() => setOpenHabit(null)} onOpen={visit} onRemind={(h, t) => void remindAt(h, t)} />
+      <RitualSheet open={ritual != null} ritual={ritual} draft habits={habits.filter((h) => h.archivedAt == null && h.polarity !== 'ease')} areas={areas} onClose={() => setRitual(null)} onSave={saveRitual} />
 
       <ComposeHabitSheet
         open={suggestSheetArea != null}

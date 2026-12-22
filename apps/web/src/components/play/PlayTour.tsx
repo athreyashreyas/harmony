@@ -49,6 +49,12 @@ function stepsFor(example: TourExample | null): Step[] {
       body: 'Every job you do adds a floor to a building down here, and nothing ever takes one away. Your past is already standing in it. Come in and look around.',
     },
     {
+      id: 'drive',
+      target: 'drive',
+      title: 'The Drive',
+      body: 'Hard to get going? Pick a job, set two minutes, and a coast road with its own radio keeps you company while you do it. Pulling over costs nothing.',
+    },
+    {
       id: 'phone',
       target: 'phone',
       title: 'Your phone',

@@ -43,6 +43,7 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
   const [tourOpen, setTourOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   // What was unread when the phone opened, so those texts can show as new
   // while it is open even though opening it marks them read.
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
@@ -100,6 +101,11 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
   // (one whose stat is not the most obvious name, when there is a choice), and
   // the bounty itself while it is still up for grabs.
   const statByArea = useMemo(() => new Map((state?.stats ?? []).map((s) => [s.areaId, s.name])), [state]);
+  const allOpen = play ? ordered.filter((h) => !doneIds.has(h.id) && h.polarity !== 'ease') : [];
+  // For the Drive: what is due today first, and the bounty before anything.
+  const due = new Set(state?.today.jobIds ?? []);
+  const rank = (h: Habit) => (h.id === bountyId ? 0 : due.has(h.id) ? 1 : 2);
+  const driveJobs = [...allOpen].sort((a, b) => rank(a) - rank(b));
   const openJobs = play ? ordered.filter((h) => h.id !== bountyId && !doneIds.has(h.id) && h.polarity !== 'ease') : [];
   const tourJob = openJobs.find((h) => statByArea.get(h.areaId) !== TOUR_AVOIDS) ?? openJobs[0] ?? null;
   const tourJobId = tourJob?.id ?? null;
@@ -156,6 +162,7 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
     player: { open: playerOpen, show: () => setPlayerOpen(true), hide: () => setPlayerOpen(false) },
     phone: { open: phoneOpen, show: openPhone, hide: () => setPhoneOpen(false), texts, unread, fresh },
     city: { open: cityOpen, show: () => setCityOpen(true), hide: () => setCityOpen(false) },
+    drive: { open: driveOpen, show: () => setDriveOpen(true), hide: () => setDriveOpen(false), jobs: driveJobs, bountyId },
     tour: { open: tourOpen, finish: finishTour, replay: replayTour, example: tourExample },
   };
 }

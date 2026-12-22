@@ -22,6 +22,7 @@ import SortMenu, { type SortOption } from '../../components/SortMenu/SortMenu';
 import TruncatedText from '../../components/TruncatedText/TruncatedText';
 import HeistCard from '../../components/play/HeistCard';
 import CityView from '../../components/play/CityView';
+import Drive from '../../components/play/Drive';
 import MomentStage from '../../components/play/MomentStage';
 import PhoneSheet from '../../components/play/PhoneSheet';
 import PlayerSheet from '../../components/play/PlayerSheet';
@@ -430,7 +431,8 @@ export default function HomeScreen() {
             onOpen={game.player.show}
             onPhone={game.phone.show}
             onCity={game.city.show}
-            covered={game.player.open || game.phone.open || game.city.open}
+            onDrive={game.drive.show}
+            covered={game.player.open || game.phone.open || game.city.open || game.drive.open}
           />
           {habits.some((h) => h.polarity !== 'ease') && (
             <div className="mt-3">
@@ -757,6 +759,17 @@ export default function HomeScreen() {
             onReplayTour={game.tour.replay}
           />
           <CityView open={game.city.open} onClose={game.city.hide} state={playState} areas={areas} paint={game.paint} />
+          <Drive
+            open={game.drive.open}
+            onClose={game.drive.hide}
+            state={playState}
+            areas={areas}
+            jobs={game.drive.jobs}
+            habits={habits}
+            bountyId={game.drive.bountyId}
+            paint={game.paint}
+            onDone={(habit) => !doneIds.has(habit.id) && handleToggle(habit, null)}
+          />
           <PhoneSheet open={game.phone.open} onClose={game.phone.hide} texts={game.phone.texts} fresh={game.phone.fresh} />
           <PlayTour open={game.tour.open} onDone={game.tour.finish} example={game.tour.example} />
         </>

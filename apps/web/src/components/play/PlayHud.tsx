@@ -7,6 +7,7 @@ import { HEAT_MAX, COMBO_WINDOW_MS } from '../../lib/play/rules';
 import type { PaintJob } from '../../lib/play/unlocks';
 import { cityOf, type District } from '../../lib/play/city';
 import { useSceneHour } from '../../lib/play/scene/useSceneHour';
+import { arrived, dashClock, useDrive } from '../../lib/play/drive';
 import { usePlay } from '../../lib/play/usePlay';
 
 // The player card at the top of Home in Open World: who you are in the game,
@@ -70,6 +71,7 @@ export default function PlayHud({
   onOpen,
   onPhone,
   onCity,
+  onDrive,
 }: {
   name: string;
   state: PlayState;
@@ -86,6 +88,7 @@ export default function PlayHud({
   onOpen: () => void;
   onPhone: () => void;
   onCity: () => void;
+  onDrive: () => void;
 }) {
   const sound = usePlay((s) => s.sound);
   const setSound = usePlay((s) => s.setSound);
@@ -210,6 +213,7 @@ export default function PlayHud({
           </svg>
           Your city
         </button>
+        <DrivePill onClick={onDrive} />
       </div>
 
       <button
@@ -250,6 +254,33 @@ export default function PlayHud({
         </svg>
       </button>
     </div>
+  );
+}
+
+/** The keys to the car, or the clock of a trip already under way. */
+function DrivePill({ onClick }: { onClick: () => void }) {
+  const trip = useDrive((s) => s.trip);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!trip) return;
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [trip]);
+  const there = trip != null && arrived(trip, now);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-tour="drive"
+      aria-label={trip ? 'Back to the Drive' : 'Drive while you do a job'}
+      className="pw-display flex h-9 items-center gap-1.5 rounded-full bg-[#ffc46b] px-3.5 text-[13px] leading-none tracking-[0.06em] text-[#3a2400] shadow-card transition-transform active:scale-95"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M5 16.5v2a1 1 0 0 1-2 0V12l2.3-5.6A2.2 2.2 0 0 1 7.300 5h9.400a2.200 2.200 0 0 1 2 1.400L21 12v6.500a1 1 0 0 1-2 0v-2H5Zm.6-5.500h12.800l-1.500-3.700H7.100L5.600 11ZM6.700 14.600a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400Zm10.600 0a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400Z" />
+      </svg>
+      <span className="tabular-nums">{!trip ? 'Drive' : there ? 'You made it' : dashClock(trip, now)}</span>
+    </button>
   );
 }
 

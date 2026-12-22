@@ -21,6 +21,25 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.11.0',
+    date: '2026-12-23',
+    major: true,
+    title: 'Take a drive',
+    notes: [
+      'Hard to get going? Tap "Drive" on your player card, pick a job and set off. A coast road keeps you company while you do it, with your own city getting closer the whole way.',
+      'Two minutes is always on offer, because starting is the hard part. Keep driving if you feel like it. Pull over and nothing is lost.',
+      'The car has a radio: four stations, from neon synths to waves and nothing else. The music is written for Harmony and played live on your phone, so it never repeats itself and uses no data.',
+      'Every sound in Open World has been remade. They ring in a real room now, and each tick in a combo climbs a scale, so a good run plays a little tune.',
+      'Clear the board and there is a victory lap waiting, with fireworks over the skyline.',
+    ],
+    howTo: [
+      'Pick Golden Hour or Neon Nights in Me, under Appearance.',
+      'Tap "Drive" on the player card, then choose a job and a length.',
+      'Put the phone down and go and do it.',
+    ],
+    art: ['drive'],
+  },
+  {
     version: '1.10.1',
     date: '2026-12-23',
     title: 'A softer bar',

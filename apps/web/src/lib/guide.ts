@@ -5,7 +5,7 @@
 //
 // Each section may name one illustration, drawn by GuideScreen's GuideArt.
 
-export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar' | 'heist' | 'phone' | 'style' | 'city';
+export type GuideArtKind = 'bloom' | 'habit' | 'areas' | 'weights' | 'weightsfine' | 'tug' | 'log' | 'sync' | 'guide' | 'reminder' | 'logo' | 'themes' | 'sort' | 'insights' | 'palette' | 'garden' | 'ritual' | 'confetti' | 'message' | 'darkthemes' | 'openworld' | 'statpop' | 'loot' | 'heat' | 'radar' | 'heist' | 'phone' | 'style' | 'city' | 'drive';
 
 export interface GuideSection {
   id: string;
@@ -222,6 +222,21 @@ export const GUIDE: GuideSection[] = [
       'Press "Time-lapse" to watch it all go up, from your first job to today.',
     ],
     art: 'city',
+  },
+  {
+    id: 'open-world-drive',
+    title: 'The Drive',
+    summary: 'A coast road and a radio to keep you company while you do the job.',
+    body: [
+      'Starting is usually the hard part, so the Drive makes starting small. Pick a job, pick two minutes, and set off along the coast with your own city on the horizon. The idea has a name, temptation bundling: keep something you enjoy for the times you are doing something worthwhile. Put the phone down and the road carries on without you. The clock is right even if the phone locks, though the bell can only ring while Harmony is open.',
+      'Finish early, keep going, or pull over. None of it is counted and none of it costs anything. The Drive never ticks a job for you either: only you know whether it got done. The radio has four stations, all written for Harmony and played live on your phone, so no two drives sound quite the same and none of it uses data. It plays while the Drive is open.',
+    ],
+    steps: [
+      'Tap "Drive" on the player card, then choose a job and a length.',
+      'Turn the dial for another station. Slide a finger across the road to steer.',
+      'Press "Job done" when you have done it.',
+    ],
+    art: 'drive',
   },
   {
     id: 'open-world-bonuses',

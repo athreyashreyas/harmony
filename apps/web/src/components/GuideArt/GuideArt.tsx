@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { GuideArtKind } from '../../lib/guide';
 import { ensurePlayFont } from '../../lib/play/font';
 import { PW_DISPLAY_FONT, PW_GOLD, PW_GOLD_INK, PW_SUNSET, PW_XP } from '../../lib/play/palette';
 import { THEMES } from '../../lib/theme/themes';
 import { buildingsFor, type District } from '../../lib/play/city';
+import { Road } from '../../lib/play/scene/road';
 import BayCanvas from '../play/BayCanvas';
 import MiniBloom from '../MiniBloom/MiniBloom';
 
@@ -34,6 +35,8 @@ export default function GuideArt({ kind }: { kind: GuideArtKind }) {
       return <RadarArt />;
     case 'city':
       return <CityArt />;
+    case 'drive':
+      return <DriveArt />;
     case 'heist':
       return <HeistArt />;
     case 'phone':
@@ -735,6 +738,20 @@ const DEMO_CITY: District[] = (
 });
 
 /** The real scene in miniature, with a made-up city in it. */
+/** One still frame of the coast road. */
+function DriveArt() {
+  const el = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = el.current;
+    if (!c) return;
+    const road = new Road(c, true);
+    road.resize(c.clientWidth, c.clientHeight);
+    road.set({ districts: DEMO_CITY, hour: 18.7, along: 0.7, plate: 'LV 12', signs: ['Two minutes counts'] });
+    return () => road.destroy();
+  }, []);
+  return <canvas ref={el} aria-hidden="true" className="h-56 w-full max-w-[300px] rounded-[18px] shadow-lift" />;
+}
+
 function CityArt() {
   return (
     <div className="relative h-44 w-full max-w-[300px] overflow-hidden rounded-[18px] shadow-lift">

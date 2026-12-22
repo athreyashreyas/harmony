@@ -63,6 +63,9 @@ export interface TrophyContext {
   statLevels: number[];
   /** Longest run of days without a tug, or null when there are no tugs at all. */
   longestLowStretch: number | null;
+  /** Tend habits and mapped areas someone has now. */
+  dailyJobs?: number;
+  mapAreas?: number;
 }
 
 export interface Trophy {
@@ -141,10 +144,17 @@ export const TROPHIES: Trophy[] = [
   { id: 'thousand', name: 'Four Figures', title: 'Legendary', how: 'Tend 1,000 habits.', icon: '👑', progress: count((c) => c.jobs, 1000) },
 ];
 
-/** Whether a trophy can be won with this setup at all. Laying Low and Ghost
+/** Whether a trophy can be won with this setup at all, or already has been. A
+ *  combo needs that many habits, and Full Map three areas. After Hours is only
+ *  kept for those who have it: fifty late nights are nothing to aim for. Laying Low and Ghost
  *  need tugs to lay low from; Well Rounded and Renaissance need at least two
  *  stats to balance. */
 export function trophyInPlay(t: Trophy, c: TrophyContext): boolean {
+  const { current, goal } = t.progress(c);
+  if (current >= goal) return true;
+  if (t.id === 'late-50') return false;
+  if (t.id === 'chain-3' || t.id === 'chain-5' || t.id === 'chain-8') return (c.dailyJobs ?? Infinity) >= goal;
+  if (t.id === 'full-map' || t.id === 'full-map-7') return (c.mapAreas ?? Infinity) >= 3;
   if (t.id === 'laying-low' || t.id === 'laying-low-30') return c.longestLowStretch != null;
   if (t.id === 'well-rounded' || t.id === 'well-rounded-5') return c.statLevels.length >= 2;
   return true;

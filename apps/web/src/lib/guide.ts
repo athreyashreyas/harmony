@@ -214,7 +214,7 @@ export const GUIDE: GuideSection[] = [
     summary: 'Every job adds a floor to a skyline that only ever grows.',
     body: [
       'The bay on your player card is built by you. Each area of life is a district, and every point its stat earns is one floor on the building going up there. Your past counts too, so the city already holds everything you have ever logged. A day off never takes a floor down. The only thing that does is unticking the job that built it.',
-      'The light follows the clock: pink at dawn, bright at noon, neon after dark. Districts you have worked in today have their neon on. The buildings alternate between short and tall, so there is always a roof within reach, and when one goes on you get a postcard of it.',
+      'The light follows the clock: pink at dawn, bright at noon, neon after dark. Districts you have worked in today have their neon on. The buildings alternate between short and tall, so there is always a roof within reach, and when one goes on you get a postcard of it. When something good is a job or three away, your player card says so.',
     ],
     steps: [
       'Tap "Your city" on the player card, then drag along the shore.',
@@ -243,7 +243,7 @@ export const GUIDE: GuideSection[] = [
     title: 'Combos, bounties, loot and sweeps',
     summary: 'The bonuses that stack on top of a tick.',
     body: [
-      'Tick habits within three minutes of each other for a combo, worth more the longer it runs. One habit a day carries a bounty and pays double, ringed in gold. It goes to whatever you have let slide longest, counted in the days it was due and not done, so the things you keep putting off pay the most. When everything is on time, it moves around. Now and then a tick drops loot, a crate of bonus XP that opens by itself.',
+      'Tick habits within three minutes of each other for a combo, 5 XP extra for each. Tick each one when it is really done: there is no prize for saving them up. One habit a day carries a bounty and pays double, ringed in gold. It goes to whatever you have let slide longest, counted in the days it was due and not done, so the things you keep putting off pay the most. When everything is on time, it moves around. Now and then a tick drops loot, a crate of bonus XP that opens by itself.',
       'Clear every job on the day for a clean sweep and 50 XP, and finish every step of a ritual in a day for 25 more. Combos and loot only come from ticks made on the day itself, so filling in the Log afterwards still counts, just without those two.',
     ],
     art: 'loot',
@@ -253,8 +253,8 @@ export const GUIDE: GuideSection[] = [
     title: 'The weekly heist and city events',
     summary: 'One big job a week, and a twist on every day.',
     body: [
-      'Each Sunday a heist is planned around the habits you already have: a share of the week\'s jobs, in four stages. Every habit you tick moves it on, filled in later or not, and each stage pays, with the big score at the end. A habit added mid-week joins next week\'s plan, and one archived mid-week still counts until Saturday, so adding or archiving a habit never moves the goal.',
-      'Every day the city has an event. Rush hour pays extra for habits done early, the night shift for ones done in the evening, Payday tops up your first habit of the day, and lucky streets drop loot twice as often. Events only catch habits ticked on the day itself. Your player card shows today\'s.',
+      'Each Sunday a heist is planned around the habits you already have: a share of the week\'s jobs, never more than you have really been doing lately, in four stages. Every habit you tick moves it on, filled in later or not, and each stage pays, with the big score at the end. A habit added mid-week joins next week\'s plan, and one archived mid-week still counts until Saturday, so adding or archiving a habit never moves the goal. Come back after some days away and it is redrawn around the days that are left.',
+      'Every day the city has an event. Rush hour pays extra for the first habit done before 9am, the night shift for the first one from 7pm, Payday tops up your first habit of the day, and lucky streets drop loot twice as often. Events only catch habits ticked on the day itself. Your player card shows today\'s.',
     ],
     art: 'heist',
   },
@@ -273,7 +273,7 @@ export const GUIDE: GuideSection[] = [
     title: 'Rested, heat and trophies',
     summary: 'Coming back pays, tugs turn the heat up, and trophies mark the milestones.',
     body: [
-      'Back after a couple of days away? Your first three habits pay a rested bonus, because returning is the hard part. Noting a tug turns the heat up, shown as stars on your card. Heat cools off by itself over a week and never touches your XP.',
+      'Back after a couple of days away? The first one brings the sun up over your city, and your first three pay a rested bonus, because returning is the hard part. Noting a tug turns the heat up, shown as stars on your card. Heat cools off by itself over a week and never touches your XP.',
       'Trophies mark the milestones, over thirty of them: a first clean sweep, a bounty on something you had left for a week, an eight habit combo, a month without a tug, a thousand habits done. Locked ones show how close you are.',
     ],
     art: 'heat',

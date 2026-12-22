@@ -33,8 +33,8 @@ function clock(hour: number): string {
 
 const EVENTS: Record<CityEventKind, Omit<CityEvent, 'kind'>> = {
   clear: { icon: '☀️', title: 'Clear skies', detail: 'A quiet day in the city. Every job pays as normal.' },
-  rush: { icon: '🌅', title: 'Rush hour', detail: `Jobs done before ${clock(RUSH_BEFORE_HOUR)} pay +${XP.event} XP.` },
-  night: { icon: '🌙', title: 'Night shift', detail: `Jobs done from ${clock(NIGHT_FROM_HOUR)} pay +${XP.event} XP.` },
+  rush: { icon: '🌅', title: 'Rush hour', detail: `Your first job before ${clock(RUSH_BEFORE_HOUR)} pays +${XP.event} XP.` },
+  night: { icon: '🌙', title: 'Night shift', detail: `Your first job from ${clock(NIGHT_FROM_HOUR)} pays +${XP.event} XP.` },
   payday: { icon: '💸', title: 'Payday', detail: `Your first job today pays +${XP.payday} XP.` },
   lucky: { icon: '🍀', title: 'Lucky streets', detail: 'Loot drops twice as often today.' },
 };
@@ -76,6 +76,12 @@ export function catchesTimedEvent(kind: CityEventKind, hour: number): boolean {
   if (kind === 'rush') return hour < RUSH_BEFORE_HOUR;
   if (kind === 'night') return hour >= NIGHT_FROM_HOUR;
   return false;
+}
+
+/** Whether the day's event has been and gone, so nobody is told all day about
+ *  something they can no longer catch. */
+export function eventOver(kind: CityEventKind, hour: number): boolean {
+  return kind === 'rush' && hour >= RUSH_BEFORE_HOUR;
 }
 
 export function eventLabel(kind: CityEventKind): string {

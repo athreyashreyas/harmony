@@ -162,7 +162,7 @@ const PLAY_REMINDERS = [
   (name: string) => `${name} just lit up on your radar.`,
   (name: string) => `Your next move: ${name}. Easy XP.`,
   (name: string) => `Job's live: ${name}. Go get it.`,
-  (name: string) => `${name} is waiting on the map. Stats don't level themselves.`,
+  (name: string) => `${name} is on the map whenever you are ready.`,
 ];
 
 const PLAY_BOUNTY_REMINDERS = [
@@ -175,34 +175,22 @@ export function playReminderText(name: string, seed: string, isBounty = false): 
   return lines[stableHash(seed) % lines.length](name);
 }
 
-/** The evening round-up. Only promise the clean sweep when clearing these
- *  really earns it: a times-per-week habit may already have met its quota for
- *  the week, and then it is no longer one of the day's jobs. */
-export function playSummaryText(names: string[], sweepable = true): string {
-  if (names.length === 1) {
-    return sweepable
-      ? `One job still open: ${names[0]}. Close it out for the clean sweep.`
-      : `Still open tonight: ${names[0]}. Easy XP before the day is done.`;
-  }
-  if (names.length <= 3) {
-    return sweepable
-      ? `Still on the board: ${names.join(', ')}. Clear them for the sweep bonus.`
-      : `Still on the board: ${names.join(', ')}. Every one is XP in the bank.`;
-  }
-  return `${names.length} jobs still open tonight. Even one is XP in the bank.`;
+/** The evening round-up. It asks for a tick only for what was really done, and
+ *  says out loud that the rest can wait. */
+export function playSummaryText(names: string[]): string {
+  if (names.length === 1) return `${names[0]} is still open. If you did it, tick it. If not, it will keep.`;
+  if (names.length <= 3) return `Still open: ${names.join(', ')}. Tick any you did. The rest can wait.`;
+  return `${names.length} jobs still open. Tick any you did and call it a day.`;
 }
 
-const dayCount = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
-
 const PLAY_DRIFT = [
-  (area: string, days: number) => `${area} has gone quiet for ${dayCount(days)}. Your turf misses you.`,
-  (area: string) => `Radar check: ${area} has gone dark. One job lights it back up.`,
-  (area: string) => `${area} is up for grabs. Go take it back.`,
-  (area: string) => `Turf alert in ${area}. A small job reclaims it.`,
-  (area: string, days: number) => `${dayCount(days)} off the map in ${area}. Easy to pick back up.`,
+  (area: string) => `${area} is quiet at the moment. One small job there puts the neon back on.`,
+  (area: string) => `Radar check: ${area} is dark. One job lights it back up.`,
+  (area: string) => `The crane in ${area} is waiting. Any floor will do.`,
+  (area: string) => `${area} is right where you left it. Easy to pick back up.`,
 ];
 
-export function playDriftText(areaName: string, daysSince: number, seed: string): string {
-  const days = Math.max(1, Math.round(daysSince));
-  return PLAY_DRIFT[stableHash(seed) % PLAY_DRIFT.length](areaName, days);
+/** An area that has gone quiet, said without counting the days. */
+export function playDriftText(areaName: string, _daysSince: number, seed: string): string {
+  return PLAY_DRIFT[stableHash(seed) % PLAY_DRIFT.length](areaName);
 }

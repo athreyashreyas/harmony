@@ -9,9 +9,9 @@
 // inside the same news just updates the text already there.
 
 import type { Area } from '@harmony/shared';
-import { stableHash } from '@harmony/shared';
 import { addDaysISO, startOfWeekISO } from '../time/dates';
 import type { PlayState } from './engine';
+import { eventOver } from './events';
 import { HEIST_STAGE_NAMES, HEIST_TOTAL_XP, nextHeistDay } from './heist';
 import { HEIST_MIN } from './rules';
 
@@ -33,6 +33,8 @@ export const CONTACTS: Record<ContactId, Contact> = {
 };
 
 export interface PhoneText {
+  /** Nice to read, but no news, so it never lights the badge. */
+  quiet?: boolean;
   id: string;
   contact: Contact;
   text: string;
@@ -51,12 +53,16 @@ export function phoneTexts({
   state,
   areas,
   bountyName,
+  hour = new Date().getHours(),
 }: {
   state: PlayState;
   areas: Area[];
   bountyName: string | null;
+  hour?: number;
 }): PhoneText[] {
   const today = state.today.date;
+  /** Which of a set of lines is today's, so they take turns. */
+  const turn = <T,>(xs: readonly T[]): T => xs[Math.round(new Date(`${today}T12:00:00Z`).getTime() / 86_400_000) % xs.length];
   const texts: PhoneText[] = [];
 
   // Radio Rani: the day's event and bounty.
@@ -68,7 +74,9 @@ export function phoneTexts({
     text:
       event.kind === 'clear'
         ? `Clear skies today.${bounty || ' Nothing special on the wire. Every job pays as normal.'}`
-        : `${event.icon} ${event.title}. ${event.detail}${bounty}`,
+        : eventOver(event.kind, hour)
+          ? `${event.title} has been and gone. Every job pays as normal from here.${bounty}`
+          : `${event.icon} ${event.title}. ${event.detail}${bounty}`,
   });
 
   // Bunty: the week's heist, one text per stage.
@@ -113,32 +121,38 @@ export function phoneTexts({
     activeDays.add(a.date);
     perArea.set(a.areaId, (perArea.get(a.areaId) ?? 0) + 1);
   }
-  const doneToday = state.today.doneIds.length;
+  const doneToday = state.today.ticks;
   const coach = state.today.swept
-    ? { mood: 'swept', text: 'Shabaash! Whole board, done. Rest is part of training too.' }
-    : state.today.restedLeft > 0
-      ? { mood: 'rested', text: 'Welcome back. No speeches. Your next jobs pay double, go get them.' }
+    ? { mood: 'swept', text: 'Shabaash. Whole board, done. Rest is part of training too.' }
+    : state.today.restedLeft > 0 && state.today.away > 0
+      ? { mood: 'rested', text: 'Welcome back. No speeches. Start with the easiest one. Today it pays double.' }
       : activeDays.size >= 5
         ? {
             mood: 'streak',
-            text: `${activeDays.size === 7 ? 'Every one of the last 7 days' : `${activeDays.size} of the last 7 days`} on the map. That's not luck. That's who you are now.`,
+            text: turn([
+              `${activeDays.size} of the last 7 days on the map. That's not luck. That's who you are now.`,
+              'Pick the one you would rather skip. Do that first, then coast.',
+              `${activeDays.size} of the last 7 days. Nothing to fix. Same again today.`,
+              "You know the way by now. Go on, I'll be here after.",
+              'An easy version still counts. Keep one in your pocket.',
+            ]),
           }
         : doneToday > 0
-          ? { mood: 'started', text: "Good start, champ. One more and you're rolling." }
+          ? { mood: 'started', text: "That's one done, champ. It counts in full, whatever the rest of the day does." }
           : state.today.jobIds.length > 0
             ? { mood: 'nudge', text: 'Pick the easiest job on the board and start there. Momentum does the rest.' }
             : null;
-  if (coach) texts.push({ id: `coach:${today}:${coach.mood}`, contact: CONTACTS.coach, text: coach.text });
+  if (coach) texts.push({ quiet: true, id: `coach:${today}:${coach.mood}`, contact: CONTACTS.coach, text: coach.text });
 
   // Future You: the reason someone gave, in their own words, for the area
-  // they have shown up for most this week (or, on a quiet week, a different
-  // one each day).
+  // they have shown up for this week, taking turns.
   const withWhy = [...areas].filter((a) => a.whySentence?.trim()).sort((x, y) => x.order - y.order);
   if (withWhy.length > 0) {
-    const most = withWhy.reduce((best, a) => ((perArea.get(a.id) ?? 0) > (perArea.get(best.id) ?? 0) ? a : best), withWhy[0]);
-    const n = perArea.get(most.id) ?? 0;
-    const area = n > 0 ? most : withWhy[stableHash(`future:${today}`) % withWhy.length];
+    const been = withWhy.filter((a) => perArea.has(a.id));
+    const area = turn(been.length > 0 ? been : withWhy);
+    const n = perArea.get(area.id) ?? 0;
     texts.push({
+      quiet: true,
       id: `future:${today}`,
       contact: CONTACTS.future,
       text:

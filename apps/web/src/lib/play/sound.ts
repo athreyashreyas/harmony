@@ -169,6 +169,16 @@ export const sfx = {
       { f: 494, t: 0, d: 0.2, wave: 'square', gain: 0.2, cut: 1800, fat: 8, room: 0.5 },
     ]);
   },
+  /** Back after some days away: a warm chord opening like curtains. */
+  back(): void {
+    play([
+      { f: 82.4, t: 0, d: 2.2, wave: 'sine', gain: 0.6, soft: 0.2 },
+      ...[C5 / 2, E5 / 2, G5 / 2, B5 / 2, E5].map((f, i) => ({
+        f, t: i * 0.09, d: 2.2, wave: 'sawtooth' as Wave, gain: 0.1, soft: 0.25, fat: 9, cut: 1800, room: 1, pan: (i - 2) * 0.25,
+      })),
+      ...[G5, B5, E6].map((f, i) => ({ f, t: 0.7 + i * 0.14, d: 0.9, wave: 'triangle' as Wave, gain: 0.22, room: 1, echo: 1 })),
+    ]);
+  },
   /** The time you chose is up: three slow bells, easy to hear across a room and
    *  easy to ignore if you are in the middle of it. */
   arrived(): void {

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import BayCanvas, { type BayHandle } from './BayCanvas';
 import { motion } from 'framer-motion';
 import { liveCombo, type PlayState } from '../../lib/play/engine';
-import { playerGreeting } from '../../lib/play/copy';
+import { doubledLeft, playerGreeting } from '../../lib/play/copy';
+import { eventOver } from '../../lib/play/events';
 import { HEAT_MAX, COMBO_WINDOW_MS } from '../../lib/play/rules';
 import type { PaintJob } from '../../lib/play/unlocks';
 import { cityOf, type District } from '../../lib/play/city';
@@ -63,6 +64,7 @@ export default function PlayHud({
   name,
   state,
   bountyName,
+  next,
   hasTugs,
   paint,
   title,
@@ -76,6 +78,8 @@ export default function PlayHud({
   name: string;
   state: PlayState;
   bountyName: string | null;
+  /** The nearest good thing, a job or three away (next.ts). */
+  next: string | null;
   hasTugs: boolean;
   /** The paint job worn on the card (unlocks.ts). */
   paint: PaintJob;
@@ -99,7 +103,9 @@ export default function PlayHud({
   useLanded(state, city, bay);
   const combo = liveCombo(state, now);
   const pct = Math.min(100, Math.round((state.into / Math.max(1, state.need)) * 100));
-  const { jobIds, doneIds, bountyDone, restedLeft, event } = state.today;
+  const { jobIds, doneIds, bountyDone, event } = state.today;
+  const doubled = doubledLeft(state);
+  const eventOn = event.kind !== 'clear' && !eventOver(event.kind, hour);
 
   return (
     <div className="relative" data-tour="hud">
@@ -113,7 +119,8 @@ export default function PlayHud({
           `${state.into} of ${state.need} XP to the next level.`,
           jobIds.length > 0 ? `${doneIds.length} of ${jobIds.length} jobs done today.` : 'No jobs today.',
           bountyName && !bountyDone ? `Bounty on ${bountyName}.` : '',
-          event.kind !== 'clear' ? `Today in the city: ${event.title}. ${event.detail}` : '',
+          next ? `${next.replace(/\.$/, "")}.` : '',
+          eventOn ? `Today in the city: ${event.title}. ${event.detail}` : '',
           'Open your player card.',
         ]
           .filter(Boolean)
@@ -155,7 +162,7 @@ export default function PlayHud({
             {/* Only the name shares its line with the phone and sound buttons. */}
             <span className="pw-display block truncate pr-[72px] text-[26px] leading-[1.05]">{name}</span>
             <span className="block truncate text-xs font-semibold opacity-90">
-              {state.rank.name} · {title ? <span className="rounded-md bg-black/25 px-1.5 py-px">“{title}”</span> : playerGreeting(state)}
+              {state.rank.name} · {title && !state.today.swept ? <span className="rounded-md bg-black/25 px-1.5 py-px">“{title}”</span> : playerGreeting(state)}
             </span>
           </span>
         </span>
@@ -182,16 +189,31 @@ export default function PlayHud({
           </span>
         </span>
 
-        <span className="relative mt-3 flex flex-wrap items-center gap-1.5">
+        {next && (
+          <motion.span
+            key={next}
+            className="relative mt-2 flex items-baseline gap-1.5 text-[12.5px] font-semibold leading-snug"
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <span className="text-[#ffc46b]" aria-hidden="true">
+              ▸
+            </span>
+            <span>{next}</span>
+          </motion.span>
+        )}
+
+        <span className="relative mt-2.5 flex flex-wrap items-center gap-1.5">
           <Chip>{jobIds.length > 0 ? `Jobs ${doneIds.length}/${jobIds.length}` : 'Free roam'}</Chip>
           {bountyName && !bountyDone && <Chip tone="gold">🎯 Bounty · {bountyName}</Chip>}
-          {restedLeft > 0 && <Chip tone="violet">Rested ×2 · {restedLeft} left</Chip>}
+          {doubled > 0 && <Chip tone="violet">Rested ×2 · {doubled} left</Chip>}
           {combo && combo.chain >= 2 && (
             <Chip tone="pink" pulse>
               Combo ×{combo.chain}
             </Chip>
           )}
-          {event.kind !== 'clear' && (
+          {eventOn && (
             <Chip tone="ink">
               {event.icon} {event.title}
             </Chip>

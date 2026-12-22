@@ -12,8 +12,9 @@ export const XP = {
   base: 10,
   /** The day's bounty job pays this on top, so double. */
   bounty: 10,
-  /** Per step of a combo past the first job, up to the cap. */
+  /** Each job past the first in a combo. */
   comboStep: 5,
+  /** What a growing combo stopped at, before EVEN_PAY_FROM. */
   comboCap: 25,
   /** On top of base for each of the first few jobs after time away. */
   rested: 10,
@@ -21,7 +22,7 @@ export const XP = {
   sweep: 50,
   /** A ritual whose every step was tended in one day. */
   ritual: 25,
-  /** A job that lands inside the day's city event (rush hour, night shift). */
+  /** The first job inside the day's city event (rush hour, night shift). */
   event: 10,
   /** The first job of a Payday. */
   payday: 20,
@@ -30,6 +31,13 @@ export const XP = {
   /** The heist's last stage: the score itself. */
   heistFinale: 100,
 } as const;
+
+/** From this day a combo pays the same for every job, rush hour and the night
+ *  shift pay once, and a comeback needs days away that asked for something.
+ *  Before it, saving five ticks up for one go in the evening paid three times
+ *  what ticking them as they were done did, which is the wrong thing to teach.
+ *  Days before keep what they paid. */
+export const EVEN_PAY_FROM = '2026-12-23';
 
 /** Jobs logged within this long of each other chain into a combo. */
 export const COMBO_WINDOW_MS = 3 * 60 * 1000;
@@ -53,11 +61,17 @@ export const RUSH_BEFORE_HOUR = 9;
 export const NIGHT_FROM_HOUR = 19;
 export const LUCKY_LOOT_CHANCE = 24;
 
-/** The weekly heist asks for this share of the week's planned jobs, never fewer
- *  than HEIST_MIN, in four stages. A week that plans fewer than HEIST_MIN jobs
- *  has no heist: there is too little to plan one around. */
+/** The weekly heist asks for this share of the week's planned jobs, in four
+ *  stages. A week that plans fewer than HEIST_MIN jobs has no heist: there is
+ *  too little to plan one around. */
 export const HEIST_SHARE = 0.6;
 export const HEIST_MIN = 3;
+/** The smallest heist there is. */
+export const HEIST_FLOOR = 2;
+/** And never more than someone's own recent pace, this many weeks back. A goal
+ *  set from what a person has actually been doing is one they can win by
+ *  carrying on, in a slow month as in a good one. */
+export const HEIST_PACE_WEEKS = 4;
 export const HEIST_STAGES = 4;
 
 /** A bounty claimed on a job left at least this many days is a cold case

@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { daysBetween } from '@harmony/shared';
 import { HEIST_TOTAL_XP, heistNext, nextHeistDay, type Heist } from '../../lib/play/heist';
 import { HEIST_MIN } from '../../lib/play/rules';
+import { plural } from '../../lib/play/city';
 import { PW_GOLD } from '../../lib/play/palette';
 
 // This week's heist, on Home under the player card: its name, how many of the
@@ -117,7 +118,7 @@ export default function HeistCard({ heist, today }: { heist: Heist | null; today
         {pulled
           ? `Every stage done. ${HEIST_TOTAL_XP} XP banked. The next heist drops ${nextHeistDay(today)}.`
           : next
-            ? `Next: ${next.name} at ${next.at} jobs, +${next.xp} XP. The whole job pays ${HEIST_TOTAL_XP}.`
+            ? `Next: ${next.name} at ${plural(next.at, 'job')}, +${next.xp} XP. The whole job pays ${HEIST_TOTAL_XP}.`
             : ''}
       </p>
     </div>

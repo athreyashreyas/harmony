@@ -3,11 +3,10 @@
 // numbers all come from reward.ts; this file only decides how they land.
 
 import { announce, burst, floatLines, haptic, ring, siren, whisper, type FloatLine } from './fx';
-import { cityOf, toppedOutBetween } from './city';
-import { heatLine, heistLine, levelUpLine, missionSub, sweepLine, turfLine } from './copy';
-import { HEIST_STAGE_NAMES } from './heist';
-import { useMoments, type Moment } from './moments';
+import { heatLine } from './copy';
+import { useMoments } from './moments';
 import { GOLD_SPRAY, PW_XP } from './palette';
+import { cameBack, finished, momentsFor } from './queue';
 import type { TickReward, TugReward } from './reward';
 import { HEAT_MAX, HEIST_STAGES } from './rules';
 import { sfx } from './sound';
@@ -46,65 +45,16 @@ export function celebrateTick(r: TickReward, rect: DOMRect | null, opts: Options
   burst(at.x, at.y + 10, [r.color, ...GOLD_SPRAY], { count: 14 + Math.min(r.chain, 5) * 6, power: 6, sparks: 6 });
   ring(at.x, at.y + 10, r.color, 70 + Math.min(r.chain, 5) * 18, 6, 600);
 
-  // The big moments, in the order they read best: the small stat banner, the
-  // loot, the area filling, the bounty claimed, the whole board, and the level
-  // up last.
-  const queue: Moment[] = [];
-  if (r.stat.levelUp) queue.push({ kind: 'statup', statName: r.stat.name, level: r.stat.level, color: r.color });
-  if (r.loot) queue.push({ kind: 'loot', value: r.loot });
-  if (r.turf && r.area) queue.push({ kind: 'turf', areaName: r.area.name, color: r.color, line: turfLine() });
-  const city = cityOf(r.after);
-  const points = (s: TickReward['before']) => s.stats.find((x) => x.areaId === r.habit.areaId)?.points ?? 0;
-  const building = toppedOutBetween(r.habit.areaId, points(r.before), points(r.after));
-  const district = city.find((d) => d.areaId === r.habit.areaId);
-  if (building && district) queue.push({ kind: 'roof', building, district });
-  if (r.heist && !r.heist.finale) {
-    queue.push({
-      kind: 'heist',
-      name: r.heist.name,
-      stage: r.heist.stage,
-      stages: HEIST_STAGES,
-      stageName: HEIST_STAGE_NAMES[r.heist.stage - 1] ?? 'Stage',
-      done: r.heist.done,
-      goal: r.heist.goal,
-      xp: r.heist.xp,
-    });
-  }
-  if (r.bounty) {
-    queue.push({
-      kind: 'mission',
-      habitName: r.habit.name,
-      xp: r.xp,
-      statName: r.stat.name,
-      statGain: r.stat.gain,
-      color: r.color,
-      line: missionSub(r.bountyLeftDays),
-    });
-  }
-  if (r.sweep) {
-    const sweepXp = r.lines.find((l) => l.kind === 'sweep')?.xp ?? 0;
-    queue.push({ kind: 'sweep', jobs: r.sweep.jobs, xp: sweepXp, line: sweepLine(), city });
-  }
-  if (r.heist?.finale) queue.push({ kind: 'heistdone', name: r.heist.name, xp: r.heist.xp, line: heistLine(), city });
-  if (r.levelUp) {
-    queue.push({
-      kind: 'levelup',
-      level: r.levelUp.to,
-      rank: r.levelUp.newRank,
-      why: r.area?.whySentence?.trim() || null,
-      line: levelUpLine(),
-      paint: r.levelUp.paint ? { name: r.levelUp.paint.name, ground: r.levelUp.paint.ground } : null,
-    });
-  }
   const moments = useMoments.getState();
-  moments.push(queue);
+  moments.push(momentsFor(r));
   moments.toast(r.trophies);
-  announce(spokenTick(r) + (building ? ` The ${building.name} is finished, ${building.floors} floors.` : ''));
+  announce(spokenTick(r));
 }
 
 /** The tick's news as one sentence for a screen reader. */
 function spokenTick(r: TickReward): string {
   const parts = [`${r.stat.name} up ${r.stat.gain}, ${r.xp} XP.`];
+  if (cameBack(r)) parts.push('Back in town.');
   if (r.bounty) parts.push('Mission passed. Bounty claimed.');
   if (r.chain >= 2) parts.push(`Combo of ${r.chain}.`);
   if (r.loot) parts.push(`Loot, ${r.loot} XP.`);
@@ -114,6 +64,8 @@ function spokenTick(r: TickReward): string {
   if (r.stat.levelUp) parts.push(`${r.stat.name} is level ${r.stat.level}.`);
   if (r.levelUp) parts.push(`Level ${r.levelUp.to}${r.levelUp.newRank ? `, new rank ${r.levelUp.newRank.name}` : ''}.`);
   if (r.levelUp?.paint) parts.push(`Unlocked the ${r.levelUp.paint.name} paint job.`);
+  const roof = finished(r);
+  if (roof) parts.push(`The ${roof.name} is finished, ${roof.floors} floors.`);
   for (const t of r.trophies) parts.push(`Trophy: ${t.name}.`);
   return parts.join(' ');
 }

@@ -188,7 +188,8 @@ function Cockpit({ onClose, state, areas, jobs, habits, bountyId, paint, onDone 
   }, [there, trip, sound, drive]);
 
   function setOff() {
-    drive.set(job?.id ?? '', job ? minutes : null);
+    // The victory lap is two minutes, not a place to stay.
+    drive.set(job?.id ?? '', job ? minutes : 2);
     if (sound) sfx.ignition();
     haptic(18);
     if (sound && !radio.on) radio.play();
@@ -368,17 +369,35 @@ function Cockpit({ onClose, state, areas, jobs, habits, bountyId, paint, onDone 
           </Dash>
         ) : there ? (
           <Dash key="there" at={dash}>
-            <p className="pw-display text-center text-[30px] leading-none">{trip.minutes === 2 ? 'You started. That was the hard part.' : 'You made it.'}</p>
-            <p className="mt-2 text-center text-[14px] text-white/80">
-              {driving ? `Is ${quoted(driving.name)} done?` : 'Nicely driven.'}
-            </p>
-            <button type="button" onClick={done} className="pw-display mt-4 h-14 w-full rounded-full bg-[#ffc46b] text-[22px] leading-none text-[#3a2400] transition-transform active:scale-[0.97]">
-              Job done
-            </button>
-            <div className="mt-2 flex gap-2">
-              <Quiet onClick={() => drive.extend()}>Keep driving</Quiet>
-              <Quiet onClick={pullOver}>Not this time</Quiet>
-            </div>
+            {!driving ? (
+              <>
+                <p className="pw-display text-center text-[30px] leading-none">That&rsquo;s the lap.</p>
+                <p className="mt-2 text-center text-[14px] text-white/80">Nothing here needs you now. See you next time.</p>
+                <Gold onClick={pullOver}>Park up</Gold>
+              </>
+            ) : trip.minutes === 2 ? (
+              // Two minutes is a start, so the easy tap carries on rather than
+              // ticking something barely begun.
+              <>
+                <p className="pw-display text-center text-[30px] leading-none">You started. That was the hard part.</p>
+                <p className="mt-2 text-center text-[14px] text-white/80">Carry on if it feels good. Tick it when it is really done.</p>
+                <Gold onClick={() => drive.extend()}>Keep driving</Gold>
+                <div className="mt-2 flex gap-2">
+                  <Quiet onClick={done}>Job done</Quiet>
+                  <Quiet onClick={pullOver}>Stop here</Quiet>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="pw-display text-center text-[30px] leading-none">You made it.</p>
+                <p className="mt-2 text-center text-[14px] text-white/80">Is {quoted(driving.name)} done?</p>
+                <Gold onClick={done}>Job done</Gold>
+                <div className="mt-2 flex gap-2">
+                  <Quiet onClick={() => drive.extend()}>Keep driving</Quiet>
+                  <Quiet onClick={pullOver}>Stop here</Quiet>
+                </div>
+              </>
+            )}
           </Dash>
         ) : (
           !resting && (
@@ -417,6 +436,14 @@ function Dash({ children, at }: { children: ReactNode; at: Ref<HTMLDivElement> }
     >
       <div className="mb-3 overflow-hidden rounded-[26px] bg-[#0d0618]/80 p-4 shadow-lift ring-1 ring-inset ring-white/12 backdrop-blur-xl">{children}</div>
     </motion.div>
+  );
+}
+
+function Gold({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="pw-display mt-4 h-14 w-full rounded-full bg-[#ffc46b] text-[22px] leading-none text-[#3a2400] transition-transform active:scale-[0.97]">
+      {children}
+    </button>
   );
 }
 

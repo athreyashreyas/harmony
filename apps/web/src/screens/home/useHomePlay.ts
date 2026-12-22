@@ -3,6 +3,7 @@ import type { Area, Habit } from '@harmony/shared';
 import type { CardPlay } from '../../components/HabitCard/HabitCard';
 import type { TourExample } from '../../components/play/PlayTour';
 import { celebrateTick, celebrateTug, celebrateUndo, littleWin } from '../../lib/play/celebrate';
+import { nextUp } from '../../lib/play/next';
 import { markRead, phoneTexts, readIds } from '../../lib/play/phone';
 import { rewardForTick, rewardForTug, xpLostByUntick } from '../../lib/play/reward';
 import { XP } from '../../lib/play/rules';
@@ -63,9 +64,9 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
     () => (state ? phoneTexts({ state, areas, bountyName }) : []),
     [state, areas, bountyName],
   );
-  const unread = texts.filter((t) => !read.has(t.id)).length;
+  const unread = texts.filter((t) => !t.quiet && !read.has(t.id)).length;
   function openPhone() {
-    setFresh(new Set(texts.filter((t) => !read.has(t.id)).map((t) => t.id)));
+    setFresh(new Set(texts.filter((t) => !t.quiet && !read.has(t.id)).map((t) => t.id)));
     if (userId) setRead(markRead(userId, texts.map((t) => t.id)));
     setPhoneOpen(true);
   }
@@ -106,6 +107,9 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
   const due = new Set(state?.today.jobIds ?? []);
   const rank = (h: Habit) => (h.id === bountyId ? 0 : due.has(h.id) ? 1 : 2);
   const driveJobs = [...allOpen].sort((a, b) => rank(a) - rank(b));
+  const next = state
+    ? (nextUp(state, driveJobs.filter((h) => due.has(h.id)), new Set(areas.filter((a) => a.importance === 'core').map((a) => a.id)))?.text ?? null)
+    : null;
   const openJobs = play ? ordered.filter((h) => h.id !== bountyId && !doneIds.has(h.id) && h.polarity !== 'ease') : [];
   const tourJob = openJobs.find((h) => statByArea.get(h.areaId) !== TOUR_AVOIDS) ?? openJobs[0] ?? null;
   const tourJobId = tourJob?.id ?? null;
@@ -152,6 +156,7 @@ export function useHomePlay({ play, userId, loaded, areas, habits, doneIds, toda
      *  the state is ready in Open World. */
     ready: !play || state != null,
     bountyName,
+    next,
     habitName,
     celebrate,
     cardPlay,

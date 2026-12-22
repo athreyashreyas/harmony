@@ -11,7 +11,7 @@
 
 import { stableHash } from '@harmony/shared';
 import { weekdayOf } from '../time/dates';
-import { HEIST_MIN, HEIST_SHARE, HEIST_STAGES, XP } from './rules';
+import { HEIST_FLOOR, HEIST_MIN, HEIST_SHARE, HEIST_STAGES, XP } from './rules';
 
 export interface Heist {
   /** The Sunday the heist week starts, and the Saturday it ends. */
@@ -48,7 +48,12 @@ export const HEIST_STAGE_NAMES = ['Scout it', 'Gear up', 'Crew in', 'The score']
 /** Jobs a week's heist asks for, from the jobs it planned; 0 means no heist. */
 export function heistGoal(planned: number): number {
   if (planned < HEIST_MIN) return 0;
-  return Math.min(planned, Math.max(HEIST_MIN, Math.round(planned * HEIST_SHARE)));
+  return Math.min(planned, Math.max(HEIST_FLOOR, Math.round(planned * HEIST_SHARE)));
+}
+
+/** The most a heist asks of someone who has been doing `pace` jobs a week. */
+export function heistReach(pace: number): number {
+  return Math.max(HEIST_FLOOR, Math.floor(pace));
 }
 
 /** The job count at which each stage is reached. A small heist can reach two
@@ -56,6 +61,20 @@ export function heistGoal(planned: number): number {
 export function heistThresholds(goal: number): number[] {
   if (goal <= 0) return [];
   return Array.from({ length: HEIST_STAGES }, (_, i) => Math.max(1, Math.ceil((goal * (i + 1)) / HEIST_STAGES)));
+}
+
+/** The plan redrawn for someone back after some days away: what is in stays in
+ *  (and stays paid), and the stages still ahead close up over a smaller goal.
+ *  No stage ever moves further off. */
+export function heistRedrawn(thresholds: number[], done: number, goal: number): number[] {
+  const ahead = thresholds.filter((t) => t > done).length;
+  if (ahead === 0 || goal >= thresholds[thresholds.length - 1]) return thresholds;
+  const to = Math.max(goal, done + 1);
+  return thresholds.map((t, i) => {
+    if (t <= done) return t;
+    const n = i - (thresholds.length - ahead) + 1;
+    return Math.min(t, done + Math.max(1, Math.ceil(((to - done) * n) / ahead)));
+  });
 }
 
 export function heistStage(done: number, thresholds: number[]): number {
@@ -102,5 +121,10 @@ export function heistFor(planned: number): { goal: number; thresholds: number[] 
 export const HEIST_TOTAL_XP = XP.heistStage * (HEIST_STAGES - 1) + XP.heistFinale;
 
 export function heistName(week: string, seed = ''): string {
+  // From here on they take turns, so a name comes round every twelve weeks.
+  if (week >= '2026-12-27') {
+    const n = Math.round(new Date(`${week}T12:00:00Z`).getTime() / (7 * 86_400_000));
+    return NAMES[(stableHash(`heist:${seed}`) + n * 5) % NAMES.length];
+  }
   return NAMES[stableHash(`heist:${seed}:${week}`) % NAMES.length];
 }

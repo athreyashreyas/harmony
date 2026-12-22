@@ -120,7 +120,7 @@ export default function PlayerSheet({
           <RecordTile label="Comebacks" value={state.totals.comebacks} sub="Returns after time away" />
           <RecordTile label="Rituals chained" value={state.totals.rituals} />
           <div className="col-span-2 rounded-card bg-parchment-raised px-3.5 py-3 text-xs leading-relaxed text-ink-muted">
-            A habit pays {XP.base} XP. The day's bounty pays double, a combo adds up to {XP.comboCap}, clearing the whole
+            A habit pays {XP.base} XP. The day's bounty pays double, each job in a combo adds {XP.comboStep}, clearing the whole
             board adds {XP.sweep}, and a weekly heist pays {HEIST_TOTAL_XP} across its stages. Missed days cost nothing, ever.
           </div>
         </div>

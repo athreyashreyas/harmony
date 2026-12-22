@@ -67,7 +67,7 @@ export default function PhoneSheet({
         </div>
       </div>
       <p className="px-2 pb-5 pt-3 text-center text-[11px] text-ink-faint">
-        Every text is written from what you actually did. New ones arrive as your day moves.
+        Every text is written from what you actually did. Nothing here needs an answer.
       </p>
     </BottomSheet>
   );

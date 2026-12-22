@@ -424,6 +424,7 @@ export default function HomeScreen() {
             name={profile.firstName.trim()}
             state={playState}
             bountyName={game.bountyName}
+            next={game.next}
             hasTugs={habits.some((h) => h.polarity === 'ease')}
             paint={game.paint}
             title={game.title}
@@ -444,7 +445,9 @@ export default function HomeScreen() {
 
       {profile && <PushPrompt userId={profile.id} />}
 
-      {banner && (
+      {/* Not on the way back in, and not to someone who has already done
+          something today: in Open World that is a welcome, not a reminder. */}
+      {banner && !(play && playState && (playState.today.away > 0 || playState.today.ticks > 0)) && (
         <div className="mt-6">
           <DriftBanner
             text={play ? playDriftText(banner.areaName, banner.days, `${banner.areaId}:${today}`) : banner.text}

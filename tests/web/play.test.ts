@@ -485,12 +485,13 @@ describe('the shared game voice', () => {
     expect(playSummaryText(['a', 'b', 'c', 'd', 'e'])).toContain('5 jobs');
   });
 
-  it('only promises the clean sweep when clearing the list would earn it', () => {
-    expect(playSummaryText(['Walk'])).toContain('sweep');
-    expect(playSummaryText(['Walk', 'Read'])).toContain('sweep');
-    expect(playSummaryText(['Walk'], false)).not.toContain('sweep');
-    expect(playSummaryText(['Walk', 'Read'], false)).not.toContain('sweep');
-    expect(playSummaryText(['Walk', 'Read'], false)).toContain('Walk, Read');
+  it('asks in the evening only for what was really done, with no prize dangled', () => {
+    for (const names of [['Walk'], ['Walk', 'Read'], ['a', 'b', 'c', 'd']]) {
+      const line = playSummaryText(names);
+      expect(line).not.toMatch(/sweep|XP|bank/);
+      expect(line).toMatch(/you did/);
+    }
+    expect(playSummaryText(['Walk', 'Read'])).toContain('Walk, Read');
   });
 
   it('picks the same bounty for the same day every time, and never a flexible habit', () => {
@@ -785,8 +786,15 @@ describe('the phone', () => {
     const by = (id: string) => texts.find((t) => t.contact.id === id)!;
     expect(by('dispatch').id).toBe(`dispatch:${day}`);
     expect(by('dispatch').text).toContain(state.today.event.title === 'Clear skies' ? 'Clear skies' : state.today.event.detail);
-    expect(by('future').text).toContain('You said Reading matters because “I want to think more clearly”.');
-    expect(by('future').text).toContain('2 times in the last 7 days');
+    // The areas shown up for take turns, a day each.
+    const futures = ['2026-03-04', '2026-03-05'].map((d) => {
+      const s = computePlay({ areas: [reading, fitness], habits: [read, lift], logs, today: d });
+      return phoneTexts({ state: s, areas: [reading, fitness], bountyName: null }).find((t) => t.contact.id === 'future')!.text;
+    });
+    const reads = futures.find((t) => t.includes('Reading'))!;
+    expect(reads).toContain('You said Reading matters because “I want to think more clearly”.');
+    expect(reads).toContain('2 times in the last 7 days');
+    expect(futures.some((t) => t.includes('Fitness'))).toBe(true);
     expect(by('fixer').id).toBe(`fixer:2026-03-01:${state.heist!.stage}`);
     expect(by('coach').id).toBe(`coach:${day}:nudge`);
     for (const t of texts) expect(t.text).not.toContain('—');

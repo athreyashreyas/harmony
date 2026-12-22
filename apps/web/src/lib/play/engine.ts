@@ -29,12 +29,16 @@ import {
 } from '@harmony/shared';
 import { addDaysISO, startOfWeekISO } from '../time/dates';
 import { catchesTimedEvent, cityEventOn, lootChanceOn, type CityEvent, type CityEventKind } from './events';
-import { heistFor as heistPlanFor, heistName, heistPayAt, heistStage, type Heist } from './heist';
+import { heistFor as heistPlanFor, heistName, heistPayAt, heistReach, heistRedrawn, heistStage, heistThresholds, type Heist } from './heist';
 import {
   COLD_CASE_DAYS,
   COMBO_WINDOW_MS,
+  EVEN_PAY_FROM,
   HEAT_MAX,
   HEAT_WINDOW_DAYS,
+  HEIST_FLOOR,
+  HEIST_PACE_WEEKS,
+  HEIST_SHARE,
   LOOT_CHANCE,
   LOOT_TABLE,
   RESTED_GAP_DAYS,
@@ -119,6 +123,11 @@ export interface TodayBoard {
   bountyLeft: Overdue | null;
   /** Rested jobs still to come today (0 when not rested). */
   restedLeft: number;
+  /** Everything done today, on the board or not. */
+  ticks: number;
+  /** Days since anything was done, on the day someone comes back after days
+   *  that asked for something; else 0. */
+  away: number;
   swept: boolean;
   /** The chain the last live log of today closed on, and when. */
   combo: { chain: number; lastAt: number } | null;
@@ -297,6 +306,93 @@ export function computePlay(input: PlayInput): PlayState {
     return { id, overdue: id ? (weighed.get(id) ?? null) : null };
   }
 
+  // The days someone came back on, and after how long, going by what was on
+  // record at a given moment of the day rather than what was filled in since.
+  // Otherwise backfilling one of the quiet days from the Log would take back a
+  // comeback (and its XP) already paid, and a day filled in later could claim
+  // one it never had. The one thing this cannot see is a device syncing late,
+  // since a log does not say when it arrived.
+  const midnight = (date: string) => new Date(`${date}T00:00:00`).getTime();
+  const firstLive = (date: string) => tendByDate.get(date)?.find((l) => localDay(l.loggedAt) === date)?.loggedAt ?? null;
+  // Every tend log in the order it was written, for what was known when.
+  const written = [...tendByDate.values()].flat().sort((a, b) => a.loggedAt - b.loggedAt);
+  // Today is judged whether or not it has a tick yet, so what the card says
+  // before the first one is what the first one pays.
+  const liveDays = [...[...tendByDate.keys()].filter((d) => d < today && firstLive(d) != null), today];
+  function gapsKnownBy(moment: (date: string) => number): Map<string, number> {
+    const gaps = new Map<string, number>();
+    let writtenAt = 0;
+    let knownLast: string | null = null;
+    const knownLater: string[] = [];
+    for (const date of liveDays) {
+      const by = moment(date);
+      while (writtenAt < written.length && written[writtenAt].loggedAt < by) {
+        const d = written[writtenAt++].date;
+        if (d < date) knownLast = laterOf(knownLast, d);
+        else knownLater.push(d);
+      }
+      // Anything written early for a later day counts once that day is past.
+      for (let i = knownLater.length - 1; i >= 0; i--) {
+        if (knownLater[i] < date) {
+          knownLast = laterOf(knownLast, knownLater[i]);
+          knownLater.splice(i, 1);
+        }
+      }
+      const gap = knownLast == null ? 0 : daysBetween(knownLast, date);
+      if (gap >= RESTED_GAP_DAYS) gaps.set(date, gap);
+    }
+    return gaps;
+  }
+  // The welcome and the bonus go by the first tick: fill in yesterday before
+  // it, and there was no gap to come back from.
+  const awayBefore = gapsKnownBy((date) => firstLive(date) ?? Infinity);
+  /** Whether the days between two others actually asked for something. A habit
+   *  kept Monday, Wednesday and Friday leaves every weekend empty, and nobody
+   *  has been away when they turn up on Monday. A "times a week" habit can wait,
+   *  so it asks only once a week has ended short of it. */
+  function missedBetween(last: string, date: string): boolean {
+    const began = midnight(date);
+    const shortOf = (raw: Habit): boolean => {
+      const cadence = safeCadence(raw.cadence);
+      if (cadence.kind !== 'times-per-week') return false;
+      const times = Math.max(1, cadence.times ?? 1);
+      for (let week = startOfWeekISO(last); addDaysISO(week, 6) < date; week = addDaysISO(week, 7)) {
+        const end = addDaysISO(week, 6);
+        if (end <= last || !liveOn(raw, week) || (madeDay.get(raw.id) ?? '') > week) continue;
+        const done = (ticksByHabit.get(raw.id) ?? []).filter((l) => l.date >= week && l.date <= end && l.loggedAt < began).length;
+        if (done < times) return true;
+      }
+      return false;
+    };
+    if (history.some((h) => h.polarity !== 'ease' && shortOf(h))) return true;
+    const gap = daysBetween(last, date);
+    const enough = gap >= 7 ? 1 : 2;
+    let asked = 0;
+    for (let i = 1; i < gap && asked < enough; i++) {
+      const day = addDaysISO(last, i);
+      const due = history.some((raw) => {
+        const h = (madeDay.get(raw.id) ?? '') <= day ? liveOn(raw, day) : null;
+        return h != null && safeCadence(h.cadence).kind !== 'times-per-week' && isHabitDueOn(h, day);
+      });
+      if (due) asked++;
+    }
+    return asked >= enough;
+  }
+  /** Rested days that only followed a gap nothing much was due in. */
+  const routine = new Set([...awayBefore].filter(([day, gap]) => !missedBetween(addDaysISO(day, -gap), day)).map(([day]) => day));
+  /** Real returns, week by week: the day, and the jobs already in by then.
+   *  These go by midnight, which no tick can move, so taking back the first
+   *  tick of a return never takes the week's plan with it. */
+  const returns = new Map<string, Array<{ day: string; done: number }>>();
+  for (const [day, gap] of gapsKnownBy(midnight)) {
+    if (!missedBetween(addDaysISO(day, -gap), day)) continue;
+    const week = startOfWeekISO(day);
+    const began = midnight(day);
+    let done = 0;
+    for (let d = week; d < day; d = addDaysISO(d, 1)) done += (tendByDate.get(d) ?? []).filter((l) => l.loggedAt < began).length;
+    returns.set(week, [...(returns.get(week) ?? []), { day, done }]);
+  }
+
   // Each week's heist plan, worked out once per week that has a log. The plan
   // counts habits made before the week began, as they stood when it began: a
   // habit archived or ended partway through still counts for the whole week,
@@ -308,6 +404,10 @@ export function computePlay(input: PlayInput): PlayState {
     if (known) return known;
     const days = Array.from({ length: 7 }, (_, i) => addDaysISO(week, i));
     const lastDay = days[6];
+    // A plan with half its days already gone is no welcome, so on a return the
+    // crew redraws it: what is already in, plus a share of what is left.
+    const back = returns.get(week) ?? [];
+    const ahead = back.map(() => 0);
     let planned = 0;
     for (const raw of history) {
       if (raw.polarity === 'ease' || raw.startDate > lastDay) continue;
@@ -318,9 +418,34 @@ export function computePlay(input: PlayInput): PlayState {
       const due = dueInWeek(asItStood, days);
       if (due === 0) continue;
       const cadence = safeCadence(raw.cadence);
-      planned += cadence.kind === 'times-per-week' ? Math.min(due, Math.max(1, cadence.times ?? 1)) : due;
+      const most = cadence.kind === 'times-per-week' ? Math.max(1, cadence.times ?? 1) : 7;
+      planned += Math.min(due, most);
+      back.forEach((r, i) => (ahead[i] += Math.min(dueInWeek(asItStood, days, r.day), most)));
     }
-    const plan = heistPlanFor(planned);
+    let { goal } = heistPlanFor(planned);
+    // Never further than their own recent weeks, as those stood
+    // when this one began, so filling in the past cannot move it.
+    if (goal > 0) {
+      const sunday = midnight(week);
+      const weeks: number[] = [];
+      for (let k = 1; k <= HEIST_PACE_WEEKS; k++) {
+        const then = addDaysISO(week, -7 * k);
+        let n = 0;
+        for (let i = 0; i < 7; i++) n += (tendByDate.get(addDaysISO(then, i)) ?? []).filter((l) => l.loggedAt < sunday).length;
+        // An empty week is time away, not a pace.
+        if (n > 0) weeks.push(n);
+      }
+      const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+      // The last two weeks count by themselves as well, so the goal comes down
+      // as soon as life gets harder, not a month later.
+      if (weeks.length >= 2) goal = Math.min(goal, heistReach(Math.min(mean(weeks), mean(weeks.slice(0, 2)))));
+    }
+    let thresholds = heistThresholds(goal);
+    back.forEach((r, i) => {
+      const share = Math.max(1, Math.round(ahead[i] * HEIST_SHARE));
+      thresholds = heistRedrawn(thresholds, r.done, Math.max(HEIST_FLOOR, r.done + share));
+    });
+    const plan = { goal: thresholds[thresholds.length - 1] ?? 0, thresholds };
     heistPlans.set(week, plan);
     return plan;
   }
@@ -337,13 +462,6 @@ export function computePlay(input: PlayInput): PlayState {
   const rituals = (input.rituals ?? [])
     .map((r) => r.habitIds.map((id) => habitById.get(id)).filter((h): h is Habit => h != null && h.polarity !== 'ease'))
     .filter((steps) => steps.length >= 2);
-
-  // Every tend log in the order it was written, for judging what was known at
-  // the moment a day began (see the rested bonus below).
-  const written = [...tendByDate.values()].flat().sort((a, b) => a.loggedAt - b.loggedAt);
-  let writtenAt = 0;
-  let knownLast: string | null = null;
-  const knownLater: string[] = [];
 
   const totals: PlayTotals = {
     jobs: 0,
@@ -366,36 +484,16 @@ export function computePlay(input: PlayInput): PlayState {
   const awards = new Map<string, LogAward>();
   const statPoints = new Map<string, number>();
   let xp = 0;
-  let lastActiveBeforeToday: string | null = null;
-  let restedToday: boolean | null = null;
   let todayCombo: TodayBoard['combo'] = null;
   let todayLive = 0;
   let todaySwept = false;
 
   for (const [date, dayLogs] of tendByDate) {
-    // Rested is judged on what was on record when the day's first live tick
-    // landed, not on what was filled in afterwards. Otherwise backfilling one
-    // of the quiet days from the Log would take back a comeback (and its XP)
-    // already paid, and a day filled in later could claim one it never had.
-    const firstLive = dayLogs.find((l) => localDay(l.loggedAt) === date)?.loggedAt ?? null;
-    let rested = false;
-    if (firstLive != null) {
-      while (writtenAt < written.length && written[writtenAt].loggedAt < firstLive) {
-        const d = written[writtenAt++].date;
-        if (d < date) knownLast = laterOf(knownLast, d);
-        else knownLater.push(d);
-      }
-      // Anything written early for a later day counts once that day is past.
-      for (let i = knownLater.length - 1; i >= 0; i--) {
-        if (knownLater[i] < date) {
-          knownLast = laterOf(knownLast, knownLater[i]);
-          knownLater.splice(i, 1);
-        }
-      }
-      rested = knownLast != null && daysBetween(knownLast, date) >= RESTED_GAP_DAYS;
-      if (rested) totals.comebacks++;
-    }
-    if (date === today) restedToday = rested;
+    const away = awayBefore.get(date) ?? 0;
+    const rested = away > 0;
+    // Before the rule below, any three day gap counted, and what was earned then
+    // stays earned. Since, a gap nothing was due in is not time away.
+    if (rested && (date < EVEN_PAY_FROM || !routine.has(date))) totals.comebacks++;
     const bounty = bountyOn(date, history, dayLogs[0]?.loggedAt ?? null);
     const bountyId = bounty.id;
     const event = cityEventOn(date, seed);
@@ -406,6 +504,7 @@ export function computePlay(input: PlayInput): PlayState {
     let lastLiveAt: number | null = null;
     let restedUsed = 0;
     let liveSoFar = 0;
+    let eventCaught = false;
     const doneHabits = new Set<string>();
     const doneAreas = new Set<string>();
 
@@ -428,7 +527,10 @@ export function computePlay(input: PlayInput): PlayState {
       if (live) {
         chain = lastLiveAt != null && log.loggedAt - lastLiveAt <= COMBO_WINDOW_MS ? chain + 1 : 1;
         lastLiveAt = log.loggedAt;
-        if (chain >= 2) lines.push({ kind: 'combo', xp: Math.min(XP.comboCap, XP.comboStep * (chain - 1)), chain });
+        if (chain >= 2) {
+          const xp = date < EVEN_PAY_FROM ? Math.min(XP.comboCap, XP.comboStep * (chain - 1)) : XP.comboStep;
+          lines.push({ kind: 'combo', xp, chain });
+        }
         totals.bestCombo = Math.max(totals.bestCombo, chain);
 
         if (rested && restedUsed < RESTED_JOBS) {
@@ -447,7 +549,8 @@ export function computePlay(input: PlayInput): PlayState {
         if (event.kind === 'payday' && liveSoFar === 0) {
           lines.push({ kind: 'event', xp: XP.payday, event: 'payday' });
           totals.events++;
-        } else if (catchesTimedEvent(event.kind, hour)) {
+        } else if (catchesTimedEvent(event.kind, hour) && (date < EVEN_PAY_FROM || !eventCaught)) {
+          eventCaught = true;
           lines.push({ kind: 'event', xp: XP.event, event: event.kind });
           totals.events++;
         }
@@ -498,7 +601,6 @@ export function computePlay(input: PlayInput): PlayState {
 
     totals.daysActive++;
     if (date === today && lastLiveAt != null) todayCombo = { chain, lastAt: lastLiveAt };
-    if (date < today) lastActiveBeforeToday = date;
   }
 
   // Today's board, from the habits that are active now.
@@ -507,10 +609,7 @@ export function computePlay(input: PlayInput): PlayState {
   const todayDone = new Set(todayLogs.map((l) => l.habitId));
   const todayBounty = bountyOn(today, input.habits, todayLogs[0]?.loggedAt ?? null);
   const bountyId = todayBounty.id;
-  // Before today's first live tick, everything on record is what is known.
-  const restedNow =
-    restedToday ??
-    (lastActiveBeforeToday != null && daysBetween(lastActiveBeforeToday, today) >= RESTED_GAP_DAYS);
+  const away = awayBefore.get(today) ?? 0;
 
   // Heat: each tug in the window, weighted, fading linearly over the window.
   let heatRaw = 0;
@@ -563,6 +662,8 @@ export function computePlay(input: PlayInput): PlayState {
     // otherwise sit at level 1 and keep Well Rounded out of reach for good.
     statLevels: stats.filter((s) => mapAreaIds.includes(s.areaId)).map((s) => s.level),
     longestLowStretch: totals.longestLowStretch,
+    dailyJobs: input.habits.filter((h) => h.polarity !== 'ease').length,
+    mapAreas: mapAreaIds.length,
   };
   const trophies = earnedTrophies(trophyContext);
 
@@ -595,10 +696,12 @@ export function computePlay(input: PlayInput): PlayState {
       date: today,
       jobIds,
       doneIds: jobIds.filter((id) => todayDone.has(id)),
+      ticks: todayDone.size,
       bountyId,
       bountyDone: bountyId != null && todayDone.has(bountyId),
       bountyLeft: todayBounty.overdue,
-      restedLeft: restedNow ? Math.max(0, RESTED_JOBS - todayLive) : 0,
+      restedLeft: away > 0 ? Math.max(0, RESTED_JOBS - todayLive) : 0,
+      away: routine.has(today) ? 0 : away,
       swept: todaySwept,
       combo: todayCombo,
       event: cityEventOn(today, seed),
@@ -615,13 +718,14 @@ export function computePlay(input: PlayInput): PlayState {
  *  weekday i) a habit is due on. The weekday-shaped cadences are counted from
  *  the index alone: with years of history this runs for every habit in every
  *  week, and the scheduler parses two dates per call. Interval cadences, which
- *  depend on the start date, still ask the scheduler. Agrees with isHabitDueOn
+ *  depend on the start date, still ask the scheduler. Days before `from` are
+ *  left out. Agrees with isHabitDueOn
  *  for a habit that is neither archived nor ended. */
-export function dueInWeek(habit: Habit, days: string[]): number {
+export function dueInWeek(habit: Habit, days: string[], from = ''): number {
   const cadence = safeCadence(habit.cadence);
   let due = 0;
   for (let i = 0; i < days.length; i++) {
-    if (days[i] < habit.startDate) continue;
+    if (days[i] < habit.startDate || days[i] < from) continue;
     switch (cadence.kind) {
       case 'daily':
       case 'times-per-week':

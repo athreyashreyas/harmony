@@ -21,6 +21,27 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.12.0',
+    date: '2026-12-23',
+    major: true,
+    title: 'Back in town',
+    notes: [
+      'Come back after a few days away and Open World opens the curtains for you: your whole city at sunrise, still standing, with your next jobs paying double.',
+      'The weekly heist fits your life now. It looks at what you have really been doing lately and never asks for more than that. Come back midweek and the crew redraws the plan around the days you have left, so you never return to a week already lost.',
+      'One tick, one moment. Whatever else it earned sits underneath in a line, so you are back to your day in a few seconds instead of watching a queue.',
+      'The biggest shows are rarer, so they stay special.',
+      'Your player card tells you the nearest good thing, like one more job before a roof goes on.',
+      'Combos now pay the same for every job, and rush hour and the night shift pay once a day. Saving ticks up for the evening used to pay more than ticking them as you went, which was the wrong way round. What you earned before stays.',
+      'Clear the board and it says so, and that nothing needs you until tomorrow. Evening reminders ask you to tick what you did and let the rest wait.',
+      'The heist change counts for past weeks too, so you may find yourself a little further on.',
+    ],
+    howTo: [
+      'Pick Golden Hour or Neon Nights in Me, under Appearance.',
+      'Look under the XP bar on the player card for what is close.',
+    ],
+    art: ['city'],
+  },
+  {
     version: '1.11.0',
     date: '2026-12-23',
     major: true,

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Area } from '@harmony/shared';
 import { cityAt, cityFrames, cityOf, floorsLeft, plural, type Building, type District } from '../../lib/play/city';
+import { eventOver } from '../../lib/play/events';
 import type { PlayState } from '../../lib/play/engine';
 import type { BayLayout } from '../../lib/play/scene/bay';
 import { hourLabel } from '../../lib/play/scene/sky';
@@ -312,8 +313,8 @@ function City({ onClose, state, areas, paint }: { onClose: () => void; state: Pl
 /** What a passing plane says: the day's event, or how the board stands. */
 function bannerFor(state: PlayState): string | null {
   if (state.today.swept) return 'THE CITY IS YOURS TODAY';
-  if (state.today.restedLeft > 0) return 'WELCOME BACK, WE KEPT YOUR SPOT';
-  if (state.today.event.kind !== 'clear') return `${state.today.event.title.toUpperCase()} TODAY`;
+  if (state.today.restedLeft > 0 && state.today.away > 0) return 'WELCOME BACK, WE KEPT YOUR SPOT';
+  if (state.today.event.kind !== 'clear' && !eventOver(state.today.event.kind, new Date().getHours())) return `${state.today.event.title.toUpperCase()} TODAY`;
   return null;
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { NAV_ITEMS } from './navItems';
 import { registerScroller } from './scrollMemory';
-import { softTick, TapTick } from '../components/TapTick/TapTick';
+import { softTick } from '../lib/softTick';
 
 // The app shell. A flex row at md+ (sidebar then content), a flex column on
 // phone (content, with the bottom bar floating over it). The shell fills the real visible
@@ -88,8 +88,14 @@ function Sidebar() {
 
 // Bottom bar: visible on phone, hidden from md up. It floats, a rounded capsule
 // clear of every screen edge with the page scrolling on underneath, and one
-// highlight slides between the tabs. The tabs are all the same width, so the
-// highlight is one tab wide and moves in whole multiples of itself.
+// highlight slides between the tabs.
+//
+// The highlight takes 27% of the bar, the proportion Audible uses, so it reads as
+// a wide, easy pill. With five tabs that is more than an even share: the current
+// tab opens out to fit it and the others close up a little, on the same curve.
+const PILL = 27;
+const REST = (100 - PILL) / (NAV_ITEMS.length - 1);
+
 function BottomNav() {
   const { pathname } = useLocation();
   const activeIndex = NAV_ITEMS.findIndex((item) =>
@@ -101,7 +107,7 @@ function BottomNav() {
       aria-label="Primary"
       className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-5 pb-[var(--nav-gap)] md:hidden"
     >
-      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-sm rounded-full bg-parchment-surface/90 p-1 shadow-nav backdrop-blur-xl" onClick={softTick}>
+      <div className="pointer-events-auto mx-auto h-[var(--nav-h)] max-w-md rounded-full bg-parchment-surface/90 p-1 shadow-nav backdrop-blur-xl" onClick={softTick}>
         <div className="relative flex h-full">
           {activeIndex >= 0 && (
             <span
@@ -111,28 +117,28 @@ function BottomNav() {
                 'transition duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
               ].join(' ')}
               style={{
-                width: `${100 / NAV_ITEMS.length}%`,
-                transform: `translateX(${activeIndex * 100}%)`,
+                width: `${PILL}%`,
+                transform: `translateX(${(activeIndex * REST * 100) / PILL}%)`,
               }}
             />
           )}
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.map((item, i) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               replace
+              style={{ flexGrow: i === activeIndex ? PILL : REST }}
               className={({ isActive }) =>
                 [
-                  'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full',
-                  'tab-soft transition-colors duration-300',
+                  'relative flex min-w-0 basis-0 flex-col items-center justify-center gap-0.5 rounded-full',
+                  'tab-soft',
                   isActive ? 'text-accent-emphasis' : 'text-ink-muted active:bg-parchment-raised/70',
                 ].join(' ')
               }
             >
               {item.icon}
               <span className="text-[10px] font-medium tracking-wide">{item.label}</span>
-              <TapTick />
             </NavLink>
           ))}
         </div>

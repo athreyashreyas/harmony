@@ -71,6 +71,9 @@ select,
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-user-drag: none; /* a held tab must not lift, which thumps */
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.3s ease, background-color 0.3s ease, flex-grow 0.5s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .tab-soft > svg,
 .tab-soft > span {
@@ -81,25 +84,10 @@ select,
   transform: scale(0.92);
   transition-duration: 0.18s;
 }
-/* iPhones give web apps one haptic: the light tick of the system's own switch,
-   and only under a real finger. So each tab wears an invisible one (TapTick). */
-.tap-tick {
-  display: none;
-}
-@supports (-webkit-touch-callout: none) {
-  .tap-tick {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    appearance: auto;
-    -webkit-appearance: auto;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
+  .tab-soft {
+    transition: none;
+  }
   .tab-soft:active > svg,
   .tab-soft:active > span {
     transform: none;

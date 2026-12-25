@@ -21,6 +21,15 @@ export interface Release {
 // plain, the same voice as the rest of the app.
 export const CHANGELOG: Release[] = [
   {
+    version: '1.12.1',
+    date: '2026-12-25',
+    title: 'A wider, quieter bar',
+    notes: [
+      'The highlight on the bottom bar is wider, so the tab you are on is easier to see.',
+      'No more tap on an iPhone when you change tabs. The highlight just glides across.',
+    ],
+  },
+  {
     version: '1.12.0',
     date: '2026-12-23',
     major: true,
